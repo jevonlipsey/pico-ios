@@ -1,0 +1,67 @@
+import { SAVES, storage } from "../services/storage";
+import { decodeState, encodeState, readStateHeader } from "./stateFile";
+
+/** The part of the file name that says which game a state belongs to. */
+export const saveKey = (id) => id.replace(/\.p8(\.png)?$/i, "").replaceAll("/", "__");
+
+const PATTERN = /^(.+)_(auto|manual)(?:_(\d+))?\.state$/i;
+
+function parse(file) {
+  const match = PATTERN.exec(file.name);
+  if (!match) return null;
+  const [, key, kind, slot] = match;
+  return {
+    file: file.name,
+    key: key.toLowerCase(),
+    isAuto: kind.toLowerCase() === "auto",
+    slot: Number(slot) || 0,
+    size: file.size,
+    mtime: file.mtime,
+  };
+}
+
+export const states = {
+  /** All save states, newest first. */
+  async all() {
+    const files = await storage.list(SAVES);
+    return files
+      .filter((f) => !f.isFolder)
+      .map(parse)
+      .filter(Boolean)
+      .sort((a, b) => b.mtime - a.mtime);
+  },
+
+  async of(id) {
+    const key = saveKey(id).toLowerCase();
+    return (await this.all()).filter((state) => state.key === key);
+  },
+
+  /** Saves to the next free slot, or over the automatic one. */
+  async save(id, snapshot, { auto = false } = {}) {
+    let name = `${saveKey(id)}_auto.state`;
+    let slot = 0;
+    if (!auto) {
+      slot = Math.max(0, ...(await this.of(id)).map((s) => s.slot)) + 1;
+      name = `${saveKey(id)}_manual_${slot}.state`;
+    }
+    const bytes = await encodeState({ cart: id, savedAt: Date.now(), ...snapshot });
+    // a full disk or a closed app must not destroy the previous state
+    const temporary = `${SAVES}/.${name}.tmp`;
+    await storage.writeBytes(temporary, bytes);
+    if (await storage.exists(`${SAVES}/${name}`)) await storage.remove(`${SAVES}/${name}`);
+    await storage.rename(temporary, `${SAVES}/${name}`);
+    return { file: name, slot };
+  },
+
+  async load(file) {
+    return decodeState(await storage.readBytes(`${SAVES}/${file}`));
+  },
+
+  /** Picture of the moment it was saved, if it has one. */
+  async screenshot(file) {
+    return readStateHeader(await storage.readBytes(`${SAVES}/${file}`))?.screenshot || null;
+  },
+
+  remove: (file) => storage.remove(`${SAVES}/${file}`),
+  uri: (file) => storage.uri(`${SAVES}/${file}`),
+};
