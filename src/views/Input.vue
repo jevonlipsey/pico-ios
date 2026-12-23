@@ -4,12 +4,7 @@
       <ScreenHeader title="Keyboard" />
       <div class="space-y-4">
         <div v-for="action in ACTIONS" :key="action.bit" class="p-4 bg-white/5 rounded-xl border border-white/10">
-          <div class="flex items-center justify-between mb-3">
-            <span class="font-medium">{{ action.name }}</span>
-            <button data-nav class="dialog-button" :aria-label="`Add a key for ${action.name}`" @click="listen(action)">
-              Add key
-            </button>
-          </div>
+          <h2 class="font-medium mb-3">{{ action.name }}</h2>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="code in settings.keysFor(action.bit)"
@@ -21,7 +16,14 @@
             >
               <span class="font-mono">{{ keyName(code) }}</span><span class="text-white/40">✕</span>
             </button>
-            <span v-if="!settings.keysFor(action.bit).length" class="text-xs text-white/40">No keys</span>
+            <button
+              data-nav
+              class="px-3 py-1.5 border border-dashed border-white/25 rounded-full text-sm text-white/70 active:bg-white/10"
+              :aria-label="`Add a key for ${action.name}`"
+              @click="listen(action)"
+            >
+              + Add key
+            </button>
           </div>
         </div>
       </div>
