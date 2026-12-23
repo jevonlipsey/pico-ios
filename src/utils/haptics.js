@@ -1,30 +1,14 @@
-import { Haptics, ImpactStyle } from "@capacitor/haptics";
+import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 
-const isEnabled = () => {
-  return localStorage.getItem("pico_haptics_enabled") !== "false";
+const isEnabled = () => localStorage.getItem("pico_haptics_enabled") !== "false";
+
+// not every device can do this, and nothing depends on it
+const attempt = (work) => {
+  if (isEnabled()) work().catch(() => {});
 };
 
 export const haptics = {
-  impact: async (style = ImpactStyle.Light) => {
-    if (!isEnabled()) return;
-    try {
-      await Haptics.impact({ style });
-    } catch (e) {
-      // # fail silently on non-supported devices
-    }
-  },
-
-  success: async () => {
-    if (!isEnabled()) return;
-    try {
-      await Haptics.notification({ type: "SUCCESS" });
-    } catch (e) {}
-  },
-
-  error: async () => {
-    if (!isEnabled()) return;
-    try {
-      await Haptics.notification({ type: "ERROR" });
-    } catch (e) {}
-  },
+  impact: (style = ImpactStyle.Light) => attempt(() => Haptics.impact({ style })),
+  success: () => attempt(() => Haptics.notification({ type: NotificationType.Success })),
+  error: () => attempt(() => Haptics.notification({ type: NotificationType.Error })),
 };
