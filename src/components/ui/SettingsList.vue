@@ -12,7 +12,7 @@
         :class="
           group.danger
             ? 'bg-red-500/10 border-red-500/20 active:bg-red-500/20'
-            : 'bg-white/5 border-white/5 active:bg-white/10'
+            : 'bg-white/5 border-white/10 active:bg-white/10'
         "
         :role="item.isOn === undefined ? undefined : 'switch'"
         :aria-checked="item.isOn"
@@ -33,7 +33,10 @@
             :class="{ 'translate-x-5': item.isOn }"
           ></span>
         </span>
-        <span v-else class="shrink-0 text-white/30 text-sm">{{ item.value || "›" }}</span>
+        <span v-else-if="item.value" class="shrink-0 text-white/40 text-sm">{{ item.value }}</span>
+        <svg v-else class="shrink-0 w-4 h-4 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+        </svg>
       </button>
     </div>
   </section>

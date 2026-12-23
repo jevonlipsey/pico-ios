@@ -1,9 +1,9 @@
 <template>
-  <main ref="root" class="fixed inset-0 bg-oled-dark overflow-y-auto overscroll-contain no-scrollbar touch-pan-y">
+  <main ref="root" class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y">
     <div class="max-w-xl mx-auto px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]">
       <ScreenHeader title="Keyboard" />
       <div class="space-y-4">
-        <div v-for="action in ACTIONS" :key="action.bit" class="p-4 bg-white/5 rounded-xl border border-white/10">
+        <div v-for="action in ACTIONS" :key="action.bit" class="p-4 rounded-xl glass">
           <h2 class="font-medium mb-3">{{ action.name }}</h2>
           <div class="flex flex-wrap gap-2">
             <button

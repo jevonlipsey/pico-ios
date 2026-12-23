@@ -2,7 +2,7 @@
   <header class="relative z-20 flex flex-col gap-5 mb-8 px-2">
     <div class="flex justify-between items-center">
       <div>
-        <h1 class="font-pico-crisp text-white drop-shadow-md text-[clamp(1.5rem,5vw,3rem)]">Library</h1>
+        <h1 class="font-pico text-white text-pico-lg md:text-pico-xl">Library</h1>
         <p class="text-xs font-medium text-white/40 tracking-wider uppercase mt-1">
           {{ count }} {{ count === 1 ? "Cartridge" : "Cartridges" }}
         </p>
@@ -13,7 +13,7 @@
           :key="action.label"
           data-nav
           :aria-label="action.label"
-          class="w-11 h-11 rounded-full bg-white/10 border border-white/20 flex items-center justify-center active:bg-white/20 transition-colors"
+          class="w-11 h-11 rounded-full glass-button flex items-center justify-center"
           @click="action.run"
         >
           <svg class="w-5 h-5 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -58,7 +58,7 @@
       </label>
       <button
         data-nav
-        class="flex items-center gap-2 shrink-0 bg-white/5 border border-white/10 text-white py-2.5 px-4 rounded-xl text-sm active:bg-white/20"
+        class="flex items-center gap-2 shrink-0 glass-button text-white py-2.5 px-4 rounded-xl text-sm"
         @click="chooseOrder"
       >
         {{ ORDERS.find((o) => o.value === store.sortBy).label }}

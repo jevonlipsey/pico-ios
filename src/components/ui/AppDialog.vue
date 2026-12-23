@@ -9,7 +9,7 @@
   >
     <div
       ref="root"
-      class="dialog-panel w-full max-w-sm max-h-full overflow-y-auto no-scrollbar rounded-2xl bg-[#1a1a1a] border border-white/10 shadow-2xl p-5 touch-pan-y mb-[env(safe-area-inset-bottom)]"
+      class="dialog-panel w-full max-w-sm max-h-full overflow-y-auto no-scrollbar rounded-2xl glass-panel p-5 touch-pan-y mb-[env(safe-area-inset-bottom)]"
     >
       <div class="flex items-center gap-3" :class="{ 'mb-4': dialog.kind === 'choose' }">
         <img v-if="dialog.image" :src="dialog.image" alt="" class="h-14 rounded-md pixelated" />

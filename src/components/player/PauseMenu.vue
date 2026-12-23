@@ -1,13 +1,13 @@
 <template>
   <div
     ref="root"
-    class="absolute inset-0 z-50 bg-black/75 flex items-center justify-center touch-pan-y overflow-y-auto no-scrollbar"
+    class="absolute inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center touch-pan-y overflow-y-auto no-scrollbar"
     data-testid="pause-menu"
     @touchstart.passive="onTouchStart"
     @touchend.passive="onTouchEnd"
   >
     <div class="w-full max-w-xs m-auto p-4 grid gap-3 text-center [@media(max-height:480px)]:max-w-xl" :class="{ '[@media(max-height:480px)]:grid-cols-2': page !== 'saves' }">
-      <h2 class="text-2xl text-white tracking-widest font-pico truncate col-span-full">{{ title }}</h2>
+      <h2 class="mb-2 text-pico-lg text-white font-pico font-pico-center truncate col-span-full">{{ title }}</h2>
 
       <SaveList v-if="page === 'saves'" :saves="saves" class="text-left" @load="$emit('load', $event)" @changed="loadSaves" />
       <p v-if="page === 'saves' && !saves.length" class="text-white/40 text-sm py-6">No saves yet</p>
@@ -17,8 +17,8 @@
         :key="item.label"
         data-nav
         :data-nav-start="index === 0 ? '' : undefined"
-        class="px-6 py-3 rounded-xl tracking-wider w-full font-pico uppercase bg-neutral-800/90 text-white active:bg-white active:text-black transition-colors [@media(max-height:480px)]:py-2.5"
-        :class="{ 'border border-red-500/30': item.danger }"
+        class="px-6 py-3 rounded-xl w-full font-pico font-pico-center text-pico text-white glass-button [@media(max-height:480px)]:py-2.5"
+        :class="{ '!border-red-500/50 text-red-300': item.danger }"
         @click="item.run"
       >
         {{ item.label }}

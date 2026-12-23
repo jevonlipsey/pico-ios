@@ -1,14 +1,14 @@
 <template>
   <div
     ref="root"
-    class="fixed inset-0 bg-black text-white overflow-hidden overscroll-none select-none flex flex-col items-center"
-    :class="isPlaying ? ['touch-none', rootClass] : ''"
+    class="fixed inset-0 text-white overflow-hidden overscroll-none select-none flex flex-col items-center"
+    :class="isPlaying ? ['bg-black touch-none', rootClass] : 'bg-screen'"
   >
     <template v-if="isPlaying">
       <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
         <canvas ref="canvas" width="128" height="128" class="absolute inset-0 w-full h-full pixelated" data-testid="guest-picture"></canvas>
         <CrtScreen v-if="settings.shader !== 'off'" :key="settings.shader" :look="settings.shader" :source="canvas" :on-draw="onDraw" />
-        <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico" data-testid="guest-paused">
+        <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico text-pico" data-testid="guest-paused">
           Paused
         </p>
       </div>
@@ -22,10 +22,10 @@
       <button
         v-else-if="!hasButtons"
         aria-label="Menu"
-        class="absolute top-[max(env(safe-area-inset-top),8px)] right-[max(env(safe-area-inset-right),8px)] w-11 h-11 rounded-full bg-white/10 text-white/60"
+        class="absolute top-[max(env(safe-area-inset-top),8px)] right-[max(env(safe-area-inset-right),8px)] w-11 h-11 rounded-full glass-button flex items-center justify-center text-white/60"
         @click="askToLeave"
       >
-        II
+        <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zM10 2h3v12h-3z" /></svg>
       </button>
     </template>
 
@@ -36,7 +36,7 @@
           v-for="host in hosts"
           :key="host.id"
           data-nav
-          class="w-full flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/5 active:bg-white/10 text-left"
+          class="w-full flex items-center justify-between p-4 rounded-xl glass active:bg-white/10 text-left"
           :disabled="!!joining"
           @click="join(host)"
         >

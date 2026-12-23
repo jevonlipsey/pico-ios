@@ -30,18 +30,18 @@
         >
           <img v-if="cover" :src="cover" alt="" class="h-2/5 pixelated rounded-md" :class="{ 'opacity-40': status === 'failed' }" />
           <p v-if="status === 'failed'" class="text-sm text-white/70">{{ error }}</p>
-          <p v-else class="text-xs text-white/40 font-pico h-4">{{ downloading ? "Downloading" : "" }}</p>
+          <p v-else class="text-pico-sm text-white/40 font-pico h-4">{{ downloading ? "Downloading" : "" }}</p>
         </div>
       </Transition>
       <p
         v-if="isRunning && downloading"
-        class="absolute top-2 right-2 text-[10px] font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+        class="absolute top-2 right-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
       >
         Downloading
       </p>
       <p
         v-if="isRunning && (speed > 1 || fastHeld)"
-        class="absolute top-2 left-2 text-[10px] font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+        class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
       >
         &gt;&gt;
       </p>
@@ -75,10 +75,10 @@
     <button
       v-else-if="!hasButtons"
       aria-label="Menu"
-      class="absolute top-[max(env(safe-area-inset-top),8px)] right-[max(env(safe-area-inset-right),8px)] w-11 h-11 rounded-full bg-white/10 text-white/60"
+      class="absolute top-[max(env(safe-area-inset-top),8px)] right-[max(env(safe-area-inset-right),8px)] w-11 h-11 rounded-full glass-button flex items-center justify-center text-white/60"
       @click="openMenu"
     >
-      II
+      <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zM10 2h3v12h-3z" /></svg>
     </button>
 
     <PauseMenu

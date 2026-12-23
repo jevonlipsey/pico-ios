@@ -25,7 +25,7 @@
     ></div>
 
     <div
-      class="fixed left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top)+12px)] w-[min(92vw,360px)] rounded-2xl bg-neutral-900/95 border border-white/15 p-4 shadow-2xl"
+      class="fixed left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top)+12px)] w-[min(92vw,360px)] rounded-2xl glass-panel p-4"
     >
       <p class="text-sm text-white/70 text-center mb-3">
         {{ carried ? "Move with the directions, then confirm" : "Drag the controls where you want them" }}

@@ -35,7 +35,7 @@
                 :d="arm.path"
                 :fill="masks[pad.player] & arm.bit ? 'rgba(255,255,255,0.45)' : undefined"
               />
-              <rect x="36" y="36" width="28" height="28" />
+              <rect x="36" y="36" width="28" height="28" stroke="none" />
             </g>
           </svg>
           <span v-if="pads.length > 1" class="absolute top-0 left-0 text-[10px] font-bold text-white/50">P{{ pad.player + 1 }}</span>
@@ -46,12 +46,15 @@
           <div
             v-for="button in actionButtons"
             :key="button.label"
-            class="absolute w-[48%] h-[48%] rounded-full shadow-lg border flex items-center justify-center text-white font-bold font-pico"
-            :class="[button.place, button.color, { '!bg-white/40 scale-95': masks[pad.player] & button.bit }]"
-            :style="{ fontSize: `${places[pad.buttons].width * 0.2}px` }"
+            class="absolute rounded-full shadow-lg border text-white"
+            :class="[button.color, { '!bg-white/40 scale-95': masks[pad.player] & button.bit }]"
+            :style="buttonStyle(pad.buttons, button)"
             :data-button="button.label"
           >
-            {{ button.label }}
+            <!-- one more pixel on every side for the border -->
+            <svg class="absolute -left-px -top-px w-[calc(100%+2px)] h-[calc(100%+2px)]" :viewBox="glyphBox(pad.buttons)" fill="currentColor" shape-rendering="crispEdges">
+              <path :d="GLYPHS[button.label]" />
+            </svg>
           </div>
         </div>
       </template>
@@ -68,7 +71,7 @@
           class="w-12 h-4 rounded-full border border-white/10 shadow-sm -rotate-12"
           :class="held === pill.name ? 'bg-white/50' : 'bg-white/20'"
         ></div>
-        <span class="text-[10px] font-bold text-white/50 tracking-widest">{{ pill.label }}</span>
+        <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ pill.label }}</span>
       </div>
     </template>
   </div>
@@ -96,10 +99,10 @@ const emit = defineEmits(["menu", "game-touch"]);
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const ARMS = [
-  { bit: UP, path: "M36 34 V12 A4 4 0 0 1 64 12 V34 H36" },
-  { bit: DOWN, path: "M36 66 V88 A4 4 0 0 0 64 88 V66 H36" },
-  { bit: LEFT, path: "M34 36 H12 A4 4 0 0 0 12 64 H34 V36" },
-  { bit: RIGHT, path: "M66 36 H88 A4 4 0 0 1 88 64 H66 V36" },
+  { bit: UP, path: "M36 36 V12 A4 4 0 0 1 64 12 V36" },
+  { bit: DOWN, path: "M36 64 V88 A4 4 0 0 0 64 88 V64" },
+  { bit: LEFT, path: "M36 36 H12 A4 4 0 0 0 12 64 H36" },
+  { bit: RIGHT, path: "M64 36 H88 A4 4 0 0 1 88 64 H64" },
 ];
 const PILLS = [
   { name: "menu", label: "SELECT" },
@@ -129,7 +132,8 @@ const styleOf = (name) => {
   return {
     width: `${width}px`,
     height: `${height}px`,
-    transform: `translate3d(${x - width / 2}px, ${y - height / 2}px, 0)`,
+    // whole pixels, or the pixel art on it gets blurry
+    transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
   };
 };
 
@@ -138,10 +142,46 @@ const actionButtons = computed(() => {
   const x = { label: "x", bit: X, color: "bg-blue-500/20 border-blue-500/50" };
   const [right, left] = settings.swapButtons ? [x, o] : [o, x];
   return [
-    { ...right, place: "top-[2%] right-[2%]" },
-    { ...left, place: "bottom-[2%] left-[2%]" },
+    { ...right, isUpper: true },
+    { ...left, isUpper: false },
   ];
 });
+
+/*
+ * The letters are drawn, not written: text has the spacing of its font around
+ * it, so it can only be nearly in the middle. These have as many pixels on
+ * every side, and the button is as large as it takes for that to come out even.
+ */
+const GLYPH_SIZE = 7;
+const pixelPath = (rows) =>
+  rows.flatMap((row, y) => [...row].map((on, x) => (on === "#" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
+const GLYPHS = {
+  o: pixelPath([" ##### ", "#######", "##   ##", "##   ##", "##   ##", "#######", " ##### "]),
+  x: pixelPath(["##   ##", "### ###", " ##### ", "  ###  ", " ##### ", "### ###", "##   ##"]),
+};
+/** Size of a button and of one pixel of its letter. */
+const buttonSize = (name) => {
+  const wanted = places.value[name].width * 0.48;
+  const pixel = Math.max(2, Math.round((wanted * 0.36) / GLYPH_SIZE));
+  const margin = Math.round((wanted - pixel * GLYPH_SIZE) / 2);
+  return { pixel, margin, size: pixel * GLYPH_SIZE + margin * 2 };
+};
+const glyphBox = (name) => {
+  const { pixel, margin, size } = buttonSize(name);
+  return `${-margin / pixel} ${-margin / pixel} ${size / pixel} ${size / pixel}`;
+};
+const buttonStyle = (name, { isUpper }) => {
+  const { size } = buttonSize(name);
+  const { width } = places.value[name];
+  const near = Math.round(width * 0.02);
+  const far = Math.round(width) - near - size;
+  return {
+    width: `${size}px`,
+    height: `${size}px`,
+    left: `${isUpper ? far : near}px`,
+    top: `${isUpper ? near : far}px`,
+  };
+};
 
 // ---------------------------------------------------------------- touches
 

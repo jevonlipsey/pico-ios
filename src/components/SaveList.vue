@@ -4,7 +4,7 @@
       v-for="save in saves"
       :key="save.file"
       :ref="(el) => watchRow(el, save.file)"
-      class="flex items-stretch rounded-xl bg-white/5 border border-white/5 overflow-hidden"
+      class="flex items-stretch rounded-xl glass overflow-hidden"
     >
       <button
         data-nav
@@ -16,7 +16,7 @@
           <img v-if="pictures[save.file]" :src="pictures[save.file]" alt="" class="w-full h-full pixelated" />
         </div>
         <span class="min-w-0">
-          <span class="block text-sm font-pico text-white truncate">{{ nameOf(save) }}</span>
+          <span class="block text-pico-sm font-pico text-white truncate">{{ nameOf(save) }}</span>
           <span class="block text-xs text-white/40 mt-1">{{ formatDate(save.mtime) }}</span>
         </span>
       </button>
@@ -26,7 +26,9 @@
         class="w-12 shrink-0 text-white/40 rounded-xl active:bg-white/10"
         @click="openMenu(save)"
       >
-        •••
+        <svg class="w-5 h-5 mx-auto" viewBox="0 0 20 20" fill="currentColor">
+          <circle v-for="x in [4, 10, 16]" :key="x" :cx="x" cy="10" r="1.6" />
+        </svg>
       </button>
     </div>
   </div>

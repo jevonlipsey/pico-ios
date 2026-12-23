@@ -17,7 +17,7 @@
         class="w-full h-full object-cover opacity-90"
         @error="isBroken = true"
       />
-      <span v-else class="w-full h-full flex items-center justify-center text-3xl font-pico text-white/20">
+      <span v-else class="w-full h-full flex items-center justify-center text-pico-lg font-pico font-pico-center text-white/20">
         {{ game.name.slice(0, 2) }}
       </span>
       <span

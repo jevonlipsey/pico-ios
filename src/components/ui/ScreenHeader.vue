@@ -3,14 +3,14 @@
     <button
       data-nav
       aria-label="Back"
-      class="w-11 h-11 shrink-0 rounded-full bg-white/10 flex items-center justify-center active:bg-white/20 transition-colors"
+      class="w-11 h-11 shrink-0 rounded-full glass-button flex items-center justify-center"
       @click="goBack"
     >
       <svg class="h-6 w-6 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
       </svg>
     </button>
-    <h1 class="font-pico-crisp text-white drop-shadow-md text-[clamp(1.5rem,5vw,3rem)]">
+    <h1 class="font-pico text-white text-pico-lg md:text-pico-xl">
       {{ title }}
     </h1>
   </header>

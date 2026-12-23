@@ -1,7 +1,7 @@
 <template>
   <main
     ref="root"
-    class="fixed inset-0 bg-pico-gradient overflow-y-auto overscroll-contain no-scrollbar touch-pan-y"
+    class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y"
     data-testid="library"
     @touchstart.passive="pull.onStart"
     @touchmove.passive="pull.onMove"
@@ -11,7 +11,7 @@
     @drop.prevent="onDrop"
   >
     <div
-      class="fixed top-[calc(env(safe-area-inset-top)+8px)] left-1/2 z-30 pointer-events-none bg-black/90 px-4 py-2 rounded-full border border-white/10 text-xs font-bold uppercase tracking-widest"
+      class="fixed top-[calc(env(safe-area-inset-top)+8px)] left-1/2 z-30 pointer-events-none glass-panel px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest"
       :style="{
         opacity: pull.progress.value,
         transform: `translate(-50%, ${pull.progress.value * 24}px)`,
@@ -73,7 +73,7 @@
 
     <div
       v-if="isDropping"
-      class="fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-purple-400 bg-purple-500/20 flex items-center justify-center font-pico pointer-events-none"
+      class="fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-purple-400 bg-purple-500/20 flex items-center justify-center font-pico text-pico pointer-events-none"
     >
       Drop to add
     </div>

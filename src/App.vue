@@ -14,7 +14,7 @@
       <div
         v-if="message"
         role="status"
-        class="fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 -translate-x-1/2 z-[400] max-w-[90vw] px-4 py-3 rounded-full shadow-2xl bg-neutral-900/95 border border-white/10 pointer-events-none text-sm font-medium truncate"
+        class="fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 -translate-x-1/2 z-[400] max-w-[90vw] px-4 py-3 rounded-full glass-panel pointer-events-none text-sm font-medium truncate"
       >
         {{ message }}
       </div>

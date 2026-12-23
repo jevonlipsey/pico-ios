@@ -1,5 +1,5 @@
 <template>
-  <main ref="root" class="fixed inset-0 bg-oled-dark overflow-y-auto overscroll-contain no-scrollbar touch-pan-y">
+  <main ref="root" class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y">
     <div class="max-w-2xl mx-auto px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]">
       <ScreenHeader title="Settings" />
       <SettingsList :groups="groups" :disabled="busy" />
@@ -75,7 +75,7 @@ const groups = computed(() => [
   {
     title: "Picture and sound",
     items: [
-      { label: "Screen effect", about: "Look like an old screen", value: settings.shader, run: nextShader },
+      { label: "Screen effect", about: "Look like an old screen", value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader], run: nextShader },
       toggle("muted", "Mute games", "No sound at all"),
       toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
     ],
