@@ -75,7 +75,7 @@ const groups = computed(() => [
   {
     title: "Picture and sound",
     items: [
-      { label: "Screen effect", about: "Look like an old screen", value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader], run: nextShader },
+      { label: "Screen FX", about: "Look like an old screen", value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader], run: nextShader },
       toggle("muted", "Mute games", "No sound at all"),
       toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
     ],

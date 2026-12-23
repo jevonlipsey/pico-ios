@@ -246,7 +246,7 @@ describe("places of the touch controls", () => {
   ])("do not overlap or leave a %i x %i screen, for up to 4 players", (width, height, isPortrait) => {
     for (const players of [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]]) {
       const places = Object.values(placeControls(width, height, isPortrait, {}, players));
-      expect(places).toHaveLength(players.length * 2 + 2);
+      expect(places).toHaveLength(players.length * 3 + 2);
       places.forEach((place, i) => {
         expect(place.x - place.width / 2).toBeGreaterThanOrEqual(-0.1);
         expect(place.y + place.height / 2).toBeLessThanOrEqual(height + 0.1);

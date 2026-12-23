@@ -53,8 +53,8 @@ for (const [name, width, height, scale] of SCREENS) {
   test(`O and X are in the middle: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript((scale) => {
-      const buttons = { scale, ...(scale > 1 && { x: 0.713, y: 0.377 }) };
-      localStorage.setItem("pico_controls", JSON.stringify({ portrait: { buttons }, landscape: { buttons } }));
+      const moved = { upper: { scale, ...(scale > 1 && { x: 0.813, y: 0.377 }) }, lower: { scale, ...(scale > 1 && { x: 0.6, y: 0.7 }) } };
+      localStorage.setItem("pico_controls", JSON.stringify({ portrait: moved, landscape: moved }));
     }, scale);
     await play(page);
     for (const label of ["o", "x"]) {

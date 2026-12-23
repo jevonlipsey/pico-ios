@@ -3,9 +3,6 @@
     ref="root"
     class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y"
     data-testid="library"
-    @touchstart.passive="pull.onStart"
-    @touchmove.passive="pull.onMove"
-    @touchend.passive="pull.onEnd"
     @dragover.prevent="isDropping = true"
     @dragleave.self="isDropping = false"
     @drop.prevent="onDrop"
@@ -13,16 +10,18 @@
     <div
       class="fixed top-[calc(env(safe-area-inset-top)+8px)] left-1/2 z-30 pointer-events-none glass-panel px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest"
       :style="{
-        opacity: pull.progress.value,
-        transform: `translate(-50%, ${pull.progress.value * 24}px)`,
+        opacity: Math.min(1, pull.progress.value * 1.5),
+        transform: `translate(-50%, ${pull.progress.value * 24 - 12}px)`,
         transition: pull.progress.value ? 'none' : 'all 0.25s',
       }"
     >
-      {{ pull.isRefreshing.value ? "Refreshing" : pull.progress.value > 0.8 ? "Release" : "Pull to refresh" }}
+      {{ pull.isRefreshing.value ? "Refreshing" : pull.progress.value >= 0.8 ? "Release" : "Pull to refresh" }}
     </div>
 
     <div
       class="relative max-w-7xl mx-auto w-full px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]"
+      :style="pull.progress.value && { transform: `translateY(${pull.progress.value * 64}px)` }"
+      :class="{ 'transition-transform duration-300': !pull.progress.value || pull.isRefreshing.value }"
     >
       <LibraryHeader />
 
@@ -89,20 +88,35 @@ import { useGameActions } from "../composables/useGameActions";
 import { useImport } from "../composables/useImport";
 import { useNavigation } from "../composables/useNavigation";
 import { usePullToRefresh } from "../composables/usePullToRefresh";
+import { useToast } from "../composables/useToast";
 import { useTestCart } from "../composables/useTestCart";
 import { readFiles } from "../services/picker";
 import { maybeAskForReview } from "../services/review";
 import { useLibraryStore } from "../stores/library";
+import { useSyncStore } from "../stores/sync";
 
 defineOptions({ name: "LibraryView" });
 
 const store = useLibraryStore();
+const sync = useSyncStore();
+const { showToast } = useToast();
 const { play, openMenu } = useGameActions();
 const { importFiles, openImportMenu } = useImport();
 const addTestCart = useTestCart();
 
 const root = ref(null);
-const pull = usePullToRefresh(root, store.rescan);
+const pull = usePullToRefresh(root, refresh);
+async function refresh() {
+  const before = store.all.length;
+  const isRead = (await store.rescan()) !== null;
+  if (sync.folder) await sync.run();
+  const change = store.all.length - before;
+  const games = `game${Math.abs(change) === 1 ? "" : "s"}`;
+  if (!isRead) showToast("Your library could not be read");
+  else if (sync.folder && sync.problem) showToast(sync.problem);
+  else if (change) showToast(change > 0 ? `${change} new ${games}` : `${-change} ${games} removed`);
+  else showToast("Everything is up to date");
+}
 
 const groups = computed(() =>
   [

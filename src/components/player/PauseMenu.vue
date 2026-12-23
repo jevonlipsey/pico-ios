@@ -62,7 +62,7 @@ const items = computed(() => {
     return [
       { label: `Speed: ${props.speed}x`, run: () => emit("speed", next([1, 2, 4], props.speed)) },
       { label: `Sound: ${settings.muted ? "off" : "on"}`, run: () => (settings.muted = !settings.muted) },
-      { label: `Screen: ${settings.shader}`, run: () => (settings.shader = next(SHADERS, settings.shader)) },
+      { label: `Screen FX: ${settings.shader}`, run: () => (settings.shader = next(SHADERS, settings.shader)) },
       !settings.hideControls && { label: "Move controls", run: () => emit("edit-controls") },
       props.together && { label: `Play together: ${props.together}`, run: () => emit("together") },
       { label: "Paste text", run: () => emit("paste") },

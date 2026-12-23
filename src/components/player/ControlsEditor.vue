@@ -13,14 +13,16 @@
       data-nav
       role="button"
       :aria-label="`Move ${labelOf(name)}`"
-      class="absolute left-0 top-0 rounded-2xl border-2 border-dashed cursor-move"
+      class="absolute left-0 top-0 border-2 border-dashed cursor-move"
       :class="[
         name === selected ? 'border-purple-400 bg-purple-500/20' : 'border-white/40 bg-white/5',
+        /upper|lower/.test(name) ? 'rounded-full' : 'rounded-2xl',
         { 'border-solid !bg-purple-500/50': name === carried },
       ]"
       :style="boxStyle(name)"
       :data-edit="name"
       @pointerdown.prevent="onDown($event, name)"
+      @touchstart.prevent
       @click="$event.detail || carry(name)"
     ></div>
 
@@ -60,6 +62,7 @@
 import { onUnmounted, ref } from "vue";
 import { useNavigation } from "../../composables/useNavigation";
 import { inputManager } from "../../input/InputManager";
+import { useSettingsStore } from "../../stores/settings";
 
 const props = defineProps({
   // from TouchControls: pixels, and the area they are in
@@ -69,7 +72,14 @@ const props = defineProps({
 });
 const emit = defineEmits(["change", "reset", "done"]);
 
-const LABELS = { dpad: "Directions", buttons: "O and X", menu: "Select", start: "Start" };
+const settings = useSettingsStore();
+const LABELS = {
+  dpad: "Directions",
+  upper: settings.swapButtons ? "X" : "O",
+  lower: settings.swapButtons ? "O" : "X",
+  menu: "Select",
+  start: "Start",
+};
 const labelOf = (name) => {
   const [control, player] = name.split(".").reverse();
   return player ? `${LABELS[control]} ${player.toUpperCase()}` : LABELS[control];

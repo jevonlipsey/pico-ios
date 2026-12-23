@@ -1,5 +1,9 @@
 <template>
-  <!-- the whole area takes touches, so thumbs may start next to a control -->
+  <!--
+    The whole area takes touches, so thumbs may start next to a control.
+    Preventing touchstart keeps iOS from looking for text to select, which shows
+    its magnifier. Neither user-select nor preventing pointerdown does that.
+  -->
   <div
     ref="area"
     class="absolute inset-0 touch-none select-none"
@@ -8,6 +12,7 @@
     @pointermove="onMove"
     @pointerup="onUp"
     @pointercancel="onUp"
+    @touchstart.prevent
   >
     <template v-if="places">
       <template v-for="pad in pads" :key="pad.player">
@@ -42,20 +47,19 @@
         </div>
 
         <!-- O and X -->
-        <div class="control" :style="styleOf(pad.buttons)" :data-control="pad.buttons">
-          <div
-            v-for="button in actionButtons"
-            :key="button.label"
-            class="absolute rounded-full shadow-lg border text-white"
-            :class="[button.color, { '!bg-white/40 scale-95': masks[pad.player] & button.bit }]"
-            :style="buttonStyle(pad.buttons, button)"
-            :data-button="button.label"
-          >
-            <!-- one more pixel on every side for the border -->
-            <svg class="absolute -left-px -top-px w-[calc(100%+2px)] h-[calc(100%+2px)]" :viewBox="glyphBox(pad.buttons)" fill="currentColor" shape-rendering="crispEdges">
-              <path :d="GLYPHS[button.label]" />
-            </svg>
-          </div>
+        <div
+          v-for="button in pad.buttons"
+          :key="button.name"
+          class="control rounded-full shadow-lg border text-white"
+          :class="[button.color, { '!bg-white/40': masks[pad.player] & button.bit }]"
+          :style="buttonStyle(button.name)"
+          :data-control="button.name"
+          :data-button="button.label"
+        >
+          <!-- one more pixel on every side for the border -->
+          <svg class="absolute -left-px -top-px w-[calc(100%+2px)] h-[calc(100%+2px)]" :viewBox="glyphBox(button.name)" fill="currentColor" shape-rendering="crispEdges">
+            <path :d="GLYPHS[button.label]" />
+          </svg>
         </div>
       </template>
 
@@ -116,12 +120,22 @@ const masks = reactive(new Array(8).fill(0));
 const sticks = reactive(Array.from({ length: 8 }, () => ({ x: 0, y: 0 })));
 const held = ref("");
 
+const actionButtons = computed(() => {
+  const o = { label: "o", bit: O, color: "bg-red-500/20 border-red-500/50" };
+  const x = { label: "x", bit: X, color: "bg-blue-500/20 border-blue-500/50" };
+  const [upper, lower] = settings.swapButtons ? [x, o] : [o, x];
+  return [
+    { ...upper, slot: "upper" },
+    { ...lower, slot: "lower" },
+  ];
+});
+
 const players = computed(() => (props.players.length ? props.players : [0]));
 const pads = computed(() =>
   players.value.map((player, index) => ({
     player,
     dpad: controlName("dpad", index, player),
-    buttons: controlName("buttons", index, player),
+    buttons: actionButtons.value.map((button) => ({ ...button, name: controlName(button.slot, index, player) })),
   })),
 );
 const places = computed(() =>
@@ -137,16 +151,6 @@ const styleOf = (name) => {
   };
 };
 
-const actionButtons = computed(() => {
-  const o = { label: "o", bit: O, color: "bg-red-500/20 border-red-500/50" };
-  const x = { label: "x", bit: X, color: "bg-blue-500/20 border-blue-500/50" };
-  const [right, left] = settings.swapButtons ? [x, o] : [o, x];
-  return [
-    { ...right, isUpper: true },
-    { ...left, isUpper: false },
-  ];
-});
-
 /*
  * The letters are drawn, not written: text has the spacing of its font around
  * it, so it can only be nearly in the middle. These have as many pixels on
@@ -161,7 +165,7 @@ const GLYPHS = {
 };
 /** Size of a button and of one pixel of its letter. */
 const buttonSize = (name) => {
-  const wanted = places.value[name].width * 0.48;
+  const wanted = places.value[name].width;
   const pixel = Math.max(2, Math.round((wanted * 0.36) / GLYPH_SIZE));
   const margin = Math.round((wanted - pixel * GLYPH_SIZE) / 2);
   return { pixel, margin, size: pixel * GLYPH_SIZE + margin * 2 };
@@ -170,16 +174,13 @@ const glyphBox = (name) => {
   const { pixel, margin, size } = buttonSize(name);
   return `${-margin / pixel} ${-margin / pixel} ${size / pixel} ${size / pixel}`;
 };
-const buttonStyle = (name, { isUpper }) => {
+const buttonStyle = (name) => {
   const { size } = buttonSize(name);
-  const { width } = places.value[name];
-  const near = Math.round(width * 0.02);
-  const far = Math.round(width) - near - size;
+  const { x, y } = places.value[name];
   return {
     width: `${size}px`,
     height: `${size}px`,
-    left: `${isUpper ? far : near}px`,
-    top: `${isUpper ? near : far}px`,
+    transform: `translate3d(${Math.round(x - size / 2)}px, ${Math.round(y - size / 2)}px, 0)`,
   };
 };
 
@@ -228,10 +229,21 @@ function grab(point) {
         const center = nearMiddle && !settings.useJoystick ? point : { x: dpad.x, y: dpad.y };
         return { role: "dpad", player, place: dpad, center: { ...center } };
       }
-      if (isIn(point, places.value[buttons], slop)) return { role: "buttons", player, place: places.value[buttons] };
+      if (buttons.some(({ name }) => isIn(point, places.value[name], slop))) return { role: "buttons", player, buttons };
     }
   }
+  // between the two, from where a thumb may roll onto one of them
+  for (const { player, buttons } of pads.value) {
+    if (isBetween(point, ...buttons.map(({ name }) => places.value[name]))) return { role: "buttons", player, buttons };
+  }
   return null;
+}
+
+function isBetween(point, a, b) {
+  const isClose = Math.hypot(a.x - b.x, a.y - b.y) < (a.width + b.width) * 0.9;
+  const width = Math.abs(a.x - b.x) + (a.width + b.width) / 2;
+  const height = Math.abs(a.y - b.y) + (a.height + b.height) / 2;
+  return isClose && isIn(point, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, width, height });
 }
 
 function onMove(e) {
@@ -287,17 +299,9 @@ function directionBits(finger, point) {
   return directionOf(dx, dy, finger.bits);
 }
 
-function buttonBits(finger, point) {
-  const { x, y, width } = finger.place;
-  const half = width * 0.24;
-  const offset = width * 0.24;
-  let bits = 0;
-  const [upper, lower] = actionButtons.value;
-  // both at once when the thumb is in between
-  if (isIn(point, { x: x + offset, y: y - offset, width: half * 2, height: half * 2 }, 10)) bits |= upper.bit;
-  if (isIn(point, { x: x - offset, y: y + offset, width: half * 2, height: half * 2 }, 10)) bits |= lower.bit;
-  return bits;
-}
+/** Both at once when the thumb is in between. */
+const buttonBits = ({ buttons }, point) =>
+  buttons.reduce((bits, { name, bit }) => (isIn(point, places.value[name], 10) ? bits | bit : bits), 0);
 
 function send() {
   const next = new Array(8).fill(0);

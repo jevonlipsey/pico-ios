@@ -300,6 +300,19 @@ test("moving the touch controls", async ({ page }) => {
   await page.mouse.move(before.x + before.width / 2 + 40, before.y + before.height / 2 + 50, { steps: 4 });
   await page.mouse.up();
   await page.getByRole("slider").fill("0.8");
+
+  // O and X one by one
+  const place = (name) => page.locator(`[data-control="${name}"]`).boundingBox();
+  const [o, x] = [await place("upper"), await place("lower")];
+  await page.locator('[data-edit="upper"]').hover();
+  await page.mouse.down();
+  await page.mouse.move(o.x + o.width / 2 - 20, o.y + o.height / 2 - 60, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByTestId("controls-editor").getByText("O", { exact: true })).toBeVisible();
+  await page.getByRole("slider").fill("1.3");
+  expect((await place("upper")).y).toBeLessThan(o.y - 30);
+  expect((await place("upper")).width).toBeGreaterThan(o.width * 1.2);
+  expect(await place("lower")).toEqual(x);
   await page.getByRole("button", { name: "Done" }).click();
   await isPlaying(page);
   const after = await page.locator('[data-control="dpad"]').boundingBox();
@@ -465,7 +478,7 @@ test("two players on one screen", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await startGame(page);
-  await expect(page.locator("[data-control]")).toHaveCount(6);
+  await expect(page.locator("[data-control]")).toHaveCount(8);
 
   const masks = () => engine(page, (w) => w.pico8_buttons.slice(0, 3));
   const finger = (type, id, x, y) =>
@@ -480,7 +493,7 @@ test("two players on one screen", async ({ page }) => {
   };
   // capture needs a real finger
   await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}));
-  const [ox, oy] = await middle('[data-control="p2.buttons"] [data-button="o"]');
+  const [ox, oy] = await middle('[data-control="p2.upper"]');
   const [dx, dy, size] = await middle('[data-control="dpad"]');
   await finger("pointerdown", 5, ox, oy);
   await finger("pointerdown", 6, dx + size * 0.35, dy);
@@ -488,7 +501,44 @@ test("two players on one screen", async ({ page }) => {
   await finger("pointerup", 5, ox, oy);
   await finger("pointerup", 6, dx, dy);
   await expect.poll(masks).toEqual([0, 0, 0]);
+});
 
+test("rolling a thumb over O and X, without the magnifier of iOS", async ({ page }) => {
+  await startGame(page);
+  await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}));
+  const at = async (name) => {
+    const b = await page.locator(`[data-control="${name}"]`).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const [o, x] = [await at("upper"), await at("lower")];
+  const finger = (type, [clientX, clientY]) =>
+    page.getByTestId("touch-controls").evaluate(
+      (el, [type, clientX, clientY]) =>
+        el.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX, clientY, pointerType: "touch", bubbles: true })),
+      [type, clientX, clientY],
+    );
+  await finger("pointerdown", o);
+  await expect.poll(() => buttons(page)).toBe(16);
+  await finger("pointermove", [(o[0] + x[0]) / 2, (o[1] + x[1]) / 2]);
+  await expect.poll(() => buttons(page)).toBe(48);
+  await finger("pointermove", x);
+  await expect.poll(() => buttons(page)).toBe(32);
+  await finger("pointerup", x);
+  // from the empty corner next to both
+  await finger("pointerdown", [x[0], o[1]]);
+  await expect.poll(() => buttons(page)).toBe(0);
+  await finger("pointermove", o);
+  await expect.poll(() => buttons(page)).toBe(16);
+  await finger("pointerup", o);
+
+  // iOS selects text unless this is prevented
+  const isPrevented = ([x, y]) =>
+    page.evaluate(([x, y]) => {
+      const event = new Event("touchstart", { bubbles: true, cancelable: true });
+      document.elementFromPoint(x, y).dispatchEvent(event);
+      return event.defaultPrevented;
+    }, [x, y]);
+  for (const point of [o, x, await at("dpad"), await at("menu"), [150, 150]]) expect(await isPrevented(point)).toBe(true);
 });
 
 test("screens scroll inside, and the library stays where it was", async ({ page }) => {

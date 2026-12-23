@@ -20,6 +20,7 @@
         @pointermove="onGameTouch"
         @pointerup="onGameTouch"
         @pointercancel="onGameTouch"
+        @touchstart.prevent
       ></div>
 
       <Transition name="fade">
@@ -203,6 +204,7 @@ onMounted(() => {
     },
   });
   window.addEventListener("pointerdown", unlock, true);
+  window.addEventListener("touchend", unlock, true);
   window.addEventListener("keydown", unlock, true);
   store.setQuiet(true);
 });
@@ -210,6 +212,7 @@ onMounted(() => {
 onUnmounted(() => {
   removeLayer?.();
   window.removeEventListener("pointerdown", unlock, true);
+  window.removeEventListener("touchend", unlock, true);
   window.removeEventListener("keydown", unlock, true);
   store.setQuiet(false);
 });

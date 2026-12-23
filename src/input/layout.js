@@ -5,6 +5,15 @@
 /** "dpad" belongs to the first player on the screen, "p3.dpad" to player 3. */
 export const controlName = (name, index, player) => (index ? `p${player + 1}.${name}` : name);
 
+/** Share of the space for O and X that one of them takes. */
+const BUTTON = 0.48;
+/** The right one is a bit higher. Which letter is where depends on the settings. */
+const actionButtons = ({ x, y, size }) => {
+  const place = { width: size * BUTTON, height: size * BUTTON };
+  const aside = size * (0.5 - 0.02 - BUTTON / 2);
+  return { upper: { x: x + aside, y: y - aside, ...place }, lower: { x: x - aside, y: y + aside, ...place } };
+};
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /** Middle and size of each control in pixels, before the player moved it. */
@@ -17,7 +26,7 @@ function defaults(width, height, isPortrait) {
     const low = Math.min(height - 26, y + size / 2 + 70);
     return {
       dpad: { x: inset, y, width: size, height: size },
-      buttons: { x: width - inset, y, width: size, height: size },
+      ...actionButtons({ x: width - inset, y, size }),
       menu: { x: width / 2 - 44, y: low, ...small },
       start: { x: width / 2 + 44, y: low, ...small },
     };
@@ -27,7 +36,7 @@ function defaults(width, height, isPortrait) {
   const y = height - size / 2 - 64;
   return {
     dpad: { x: inset, y, width: size, height: size },
-    buttons: { x: width - inset, y, width: size, height: size },
+    ...actionButtons({ x: width - inset, y, size }),
     menu: { x: inset, y: height - 26, ...small },
     start: { x: width - inset, y: height - 26, ...small },
   };
@@ -47,7 +56,9 @@ function defaultsForAll(width, height, isPortrait, players) {
     const y = free - row * (index + 0.5);
     const inset = isPortrait ? Math.max(size / 2 + 12, width * 0.22) : size / 2 + 8;
     places[controlName("dpad", index, player)] = { x: inset, y, width: size, height: size };
-    places[controlName("buttons", index, player)] = { x: width - inset, y, width: size, height: size };
+    const { upper, lower } = actionButtons({ x: width - inset, y, size });
+    places[controlName("upper", index, player)] = upper;
+    places[controlName("lower", index, player)] = lower;
   });
   for (const pill of [places.menu, places.start]) pill.y = height - 26;
   return places;
