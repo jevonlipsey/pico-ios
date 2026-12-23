@@ -26,7 +26,7 @@
 import { onUnmounted, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import DialogHost from "./components/ui/DialogHost.vue";
-import { useDialogs } from "./composables/useDialogs";
+import { dismissDialogs, useDialogs } from "./composables/useDialogs";
 import { useIncomingLinks } from "./composables/useIncomingLinks";
 import { useToast } from "./composables/useToast";
 import { inputManager } from "./input/InputManager";
@@ -57,8 +57,12 @@ useIncomingLinks();
 useSyncStore().start();
 setUpAndroid(useDialogs().alert);
 
-// leaving a screen while typing would keep the keyboard open
-watch(useRouter().currentRoute, () => document.activeElement?.blur?.());
+watch(useRouter().currentRoute, () => {
+  // leaving a screen while typing would keep the keyboard open
+  document.activeElement?.blur?.();
+  // a link can open a game at any time, also over a question
+  dismissDialogs();
+});
 
 onUnmounted(() => {
   inputManager.stop?.();

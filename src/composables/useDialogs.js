@@ -19,6 +19,10 @@ const open = (dialog) =>
     });
   });
 
+/** Closes everything like Cancel does, for example when the screen changes. */
+export const dismissDialogs = () =>
+  [...dialogs].reverse().forEach((dialog) => dialog.close(dialog.kind === "confirm" ? false : null));
+
 /** Dialogs that also work with a gamepad, unlike confirm() and alert(). */
 export const useDialogs = () => ({
   dialogs,

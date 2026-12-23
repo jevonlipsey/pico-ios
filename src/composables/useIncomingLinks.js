@@ -21,7 +21,7 @@ export function useIncomingLinks() {
 
   async function open(url) {
     // the system may report the same link twice when it starts the app
-    if (!url || (url === last.url && Date.now() - last.time < 3000)) return;
+    if (!url || (url === last.url && Date.now() - last.time < 1000)) return;
     last = { url, time: Date.now() };
 
     const link = parseLink(url);

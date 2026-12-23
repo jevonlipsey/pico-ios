@@ -324,6 +324,42 @@ test("links open games", async ({ page }) => {
   await expect(page.getByText("not in your library")).toBeVisible();
 });
 
+test("games opened by links during a game can all be left", async ({ page }) => {
+  await startGame(page);
+  const link = (name) => page.evaluate((name) => window.openLink(`pocket8://play?cart=${name}.p8.png`), name);
+  const leave = async () => {
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Exit" }).click();
+    await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+  };
+  await link("second");
+  await expect(page).toHaveURL(/cart=second/);
+  await isPlaying(page);
+  await leave();
+
+  // with the menu open
+  await card(page, "Counter").click();
+  await isPlaying(page);
+  await page.keyboard.press("Escape");
+  // the same link right after itself is taken for a repetition by the system
+  await page.waitForTimeout(1000);
+  await link("second");
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await isPlaying(page);
+  await leave();
+
+  // over a question about the game before
+  await add(page, [file("broken.p8", makeP8("function _update() local a=nil+1 end"))]);
+  await card(page, "Broken").click();
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
+  await link("counter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await isPlaying(page);
+  await expect(page).toHaveURL(/cart=counter/);
+  await leave();
+});
+
 test("the test cart runs", async ({ page }) => {
   await page.getByRole("button", { name: "Try the test cart" }).click();
   await isPlaying(page);

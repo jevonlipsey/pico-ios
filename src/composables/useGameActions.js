@@ -20,8 +20,13 @@ export function useGameActions() {
 
   async function play(id, { state } = {}) {
     haptics.impact();
+    const { name, query } = router.currentRoute.value;
+    const isPlaying = name === "player";
+    // a link to the game that is running
+    if (isPlaying && query.cart === id && state === undefined) return;
     const from = state ?? (settings.autoResume ? await autosaveOf(id) : undefined);
-    return router.push({ name: "player", query: { cart: id, ...(from && { state: from }) } });
+    // never two games in the history, so leaving always goes back to the library
+    return router[isPlaying ? "replace" : "push"]({ name: "player", query: { cart: id, ...(from && { state: from }) } });
   }
 
   async function rename(game) {

@@ -52,6 +52,14 @@ describe("save states", () => {
     expect(names()).toHaveLength(4);
   });
 
+  it("can be loaded right after leaving a game", async () => {
+    await states.save("a.p8.png", snapshot(1), { auto: true });
+    states.save("a.p8.png", snapshot(2), { auto: true });
+    expect(await states.of("a.p8.png")).toHaveLength(1);
+    states.save("a.p8.png", snapshot(3), { auto: true });
+    expect((await states.load("a_auto.state")).ticks).toBe(3);
+  });
+
   it("are not overwritten when the folder cannot be read", async () => {
     await states.save("a.p8.png", snapshot(1));
     mocks.storage.listStrict = () => Promise.reject(new Error("locked"));

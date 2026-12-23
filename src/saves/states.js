@@ -49,6 +49,12 @@ let saving = Promise.resolve();
 export const states = {
   /** All save states, newest first. Fails if the folder cannot be read. */
   async all() {
+    // leaving a game saves it, and it may be opened again right away
+    await saving;
+    return this.list();
+  },
+
+  async list() {
     await ready();
     const files = await storage.listStrict(SAVES);
     return files
@@ -75,7 +81,9 @@ export const states = {
     let name = `${saveKey(id)}_auto.state`;
     let slot = 0;
     if (!auto) {
-      slot = Math.max(0, ...(await this.of(id)).map((s) => s.slot)) + 1;
+      const key = saveKey(id).toLowerCase();
+      const slots = (await this.list()).filter((s) => s.key === key).map((s) => s.slot);
+      slot = Math.max(0, ...slots) + 1;
       name = `${saveKey(id)}_manual_${slot}.state`;
     }
     const bytes = await encodeState({ cart: id, savedAt: Date.now(), ...snapshot });
@@ -88,6 +96,7 @@ export const states = {
   },
 
   async load(file) {
+    await saving;
     return decodeState(await storage.readBytes(`${SAVES}/${file}`));
   },
 

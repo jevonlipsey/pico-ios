@@ -137,6 +137,7 @@ const settings = useSettingsStore();
 const { choose } = useDialogs();
 const { showToast } = useToast();
 
+let isLeaving = false;
 const root = ref(null);
 const stage = ref(null);
 const controls = ref(null);
@@ -215,8 +216,12 @@ onUnmounted(() => {
 
 // ------------------------------------------------------------------- game
 
+/** False once a link opened another game, while a question about this one was open. */
+const isCurrent = (cart) => router.currentRoute.value.query.cart === cart;
+
 async function start() {
   if (!props.cart) return router.replace("/");
+  isLeaving = false;
   isMenuOpen.value = false;
   isEditing.value = false;
   await library.init();
@@ -227,11 +232,13 @@ onMounted(start);
 watch(() => [props.cart, props.state], ([cart]) => cart && start());
 
 async function askAfterFailure() {
+  const { cart } = props;
   const action = await choose({
     title: "This game does not work right now",
     message: error.value,
     options: [{ label: "Try again", value: "retry" }],
   });
+  if (!isCurrent(cart)) return;
   if (action === "retry") start();
   else exit();
 }
@@ -240,6 +247,7 @@ let isShowingProblem = false;
 async function showProblem(text) {
   if (isShowingProblem) return;
   isShowingProblem = true;
+  const { cart } = props;
   const action = await choose({
     title: "The cart stopped with an error",
     message: text,
@@ -249,16 +257,17 @@ async function showProblem(text) {
     ],
   });
   isShowingProblem = false;
+  if (!isCurrent(cart)) return;
   if (action === "restart") restart();
   if (action === "exit") exit();
 }
-let isLeaving = false;
 function exit() {
   if (isLeaving) return;
   isLeaving = true;
   if (isRunning.value) countSession();
   game.leave();
-  if (window.history.state?.back) router.back();
+  const { back } = window.history.state || {};
+  if (back && !back.startsWith("/play")) router.back();
   else router.replace("/");
 }
 
