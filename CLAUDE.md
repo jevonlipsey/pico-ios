@@ -1,0 +1,89 @@
+# Pocket8 (pico-ios)
+
+Mobile player for PICO-8 carts. Vue 3 + Pinia + Tailwind 3 UI in a Capacitor 8 shell, running Lexaloffle's official engine (0.2.7e, asm.js) in an iframe. iOS is the target. Android is an experimental alpha and on hold. App id `com.jevon.pocket8`.
+
+Plain JavaScript with JSDoc, no TypeScript.
+
+## Commands
+
+```bash
+npm install
+npm run dev            # browser, port 5173. vite proxies /bbs to lexaloffle.com
+npm run lint
+npm test               # vitest, tests/unit, under a second
+npm run test:e2e       # playwright in installed Chrome, tests/e2e, about 30 s
+npm run check          # all of the above plus a build
+npm run sync           # build, then cap sync ios. always needed before Xcode
+npx cap open ios
+
+# compiles without signing (the scheme is Pocket8, not App)
+xcodebuild -project ios/App/App.xcodeproj -scheme Pocket8 \
+  -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Nearly everything works in the browser: Filesystem falls back to IndexedDB. These need a device: haptics, share sheet, audio session, safe areas, `Pocket8Plugin` (clipboard pictures, sync folder), opening files from other apps, the review prompt, memory limits.
+
+In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `public/engine/` | `pico8.js` (the engine), `frame.js` (`window.P8`, everything that touches engine internals), `index.html` (the iframe) |
+| `src/engine/` | `launch.js` decides what a cart needs, `EngineSession.js` is one run of one game, `useGame.js` ties it to a view (saves, speed, lifecycle), `crt.js` is the screen effect |
+| `src/cart/` | Reads and writes carts: PNG, both code compressions, P8SCII, `.p8` text. `inspect.js` finds title, author and `load()` calls |
+| `src/library/` | `library.js` (files and metadata), `importer.js` (files, zips), `parts.js` (which carts belong together), `names.js` |
+| `src/saves/` | Save states, their file format, and the copy of `cartdata` |
+| `src/sync/` | Sync through a folder. `Sync.js` is the algorithm, `folder.js` the native side |
+| `src/nearby/` | Playing together: `HostRoom`, `GuestSeat`, their messages, and `transport.js` (native on iOS, `tabs.js` in the browser) |
+| `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places) |
+| `src/services/` | Storage, BBS, deep links, pickers, share, backup |
+| `src/composables/`, `src/components/`, `src/views/` | UI |
+| `ios/App/App/*Plugin.swift` | Native plugins, registered in `AppDelegate`. `NearbySession.swift` has the networking, without Capacitor |
+| `scripts/`, `docs/` | AltStore PAL source, how to release, how frontends start games |
+
+## How it works
+
+### Running a game
+- The engine cannot start twice in one page, so each run gets a new iframe, and removing that frees its memory. The app itself never reloads.
+- `prepareLaunch` picks one of two modes. **Embedded**: the cart and everything it loads are handed over under their file names, like a web export. **BBS**: the engine asks for carts by id, and `createFetch` answers from the library first, then the network. Carts that `load("#id")` need the second.
+- `frame.js` calls a `host` object for everything that leaves the engine (requests, saves, pictures, messages). Keep knowledge of engine internals in `frame.js`.
+- Changes to `pico8.js` are marked `[pocket8]`. Replacing the engine means porting those, and it breaks every save state. Do not reformat the file, and `grep` it instead of reading it (135k lines).
+
+### Input
+- Screens and dialogs add a layer, and only the topmost one gets events. What is held while the top changes is ignored until released, so one press never does two things.
+- A screen calls `useNavigation(root, { onBack })` and marks what can be reached with `data-nav`. No indexes. `data-nav-start` is where to begin, `data-nav-list` lets left and right wrap lines.
+- Use `useDialogs()` rather than `alert()` or native dialogs, they do not work with a gamepad.
+- Button bits: left 1, right 2, up 4, down 8, O 16, X 32, pause 64.
+- Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
+
+### Files
+All in `Documents`, visible in the Files app. Go through `services/storage.js`.
+
+- `Carts/`: carts, in folders if the user likes. **A cart's id is its path below `Carts/`.**
+- `library.json`: names, favorites, play counts, parts (`subCarts`). Must not be lost, so there is a `.bak`. `library_index.json`: last scan, can be deleted.
+- `Saves/<cart>_auto.state`, `Saves/<cart>_manual_<n>.state`: see `stateFile.js`. Files of versions before 2.0 (plain gzip of the whole heap) still load, keep that working.
+- `Saves/cartdata/`: copy of what games save themselves. The engine's own copy is in IndexedDB, which iOS may clear. The newer one wins when a game starts.
+- Settings are in `localStorage`, `pico_*`.
+
+### Multicart games
+Carts are grouped by the `load()` calls in their code, not by similar names. A part can belong to several games. Names are looked up like PICO-8 does, from the folder of the cart that was started.
+
+### Sync
+The user picks a folder in iCloud Drive (or any other provider), which needs no iCloud entitlement, so it also works when sideloaded. Files are compared with what both sides looked like last time. A missing file is only deleted if another device wrote down that it deleted it. Never infer a deletion from an empty listing: `listStrict` and the native `listFolder` throw instead.
+
+### Playing together
+Players are 0 to 7 in the code. `settings.touchPlayers`, `keyboardPlayer` and `gamepadPlayer` say who uses what on this device. With other devices, only the host runs the game: guests get its picture (30 per second, about 1 to 3 KB) and send buttons, so every cart works. Sound is not sent. Two browser tabs can play together, which is how it is tested. `NearbySession.swift` also compiles on macOS, to try the real networking with two processes. It only reaches devices nearby: playing over the internet would need a server or Game Center.
+
+### Links
+`pocket8://play?id=<bbs id>` and `pocket8://play?cart=<library id>`, and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them.
+
+## Cautions
+
+- `ios.includePlugins` in `capacitor.config.json` is an allowlist. A new plugin does nothing on iOS until it is there.
+- `ios/App/CapApp-SPM/Package.swift` is generated by `cap sync`.
+- `altstore.json` is served live from `main`: merging a change to it ships it. Its newest version has to match a release that exists.
+- The version is in `package.json` (shown in Settings) and in `project.pbxproj` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`). Android has its own in `build.gradle`.
+- Android: for 2.0 it was only tried briefly in an emulator (files, links, playing). The option to index folders outside the app was removed with its plugin.
+- Pictures of carts carry the data in their exact pixels: never let anything re-encode them.
+- The repo's code is GPL; the PICO-8 engine is Lexaloffle's and is not.

@@ -1,0 +1,54 @@
+<!doctype html>
+<title>Test page</title>
+<style>
+  #stage { position: relative; width: 256px; height: 256px; background: #333 }
+</style>
+<div id="stage"></div>
+<script type="module">
+  // the app's own modules, without the app
+  import { EngineSession } from "/src/engine/EngineSession.js";
+  import { prepareLaunch } from "/src/engine/launch.js";
+  import { library } from "/src/library/library.js";
+  import { states } from "/src/saves/states.js";
+  import { storage } from "/src/services/storage.js";
+  import { makeCart } from "/tests/helpers/carts.js";
+
+  const lab = { library, states, storage, makeCart, events: [] };
+
+  /** carts: { "name.p8.png": lua or bytes } */
+  lab.add = async (carts) => {
+    const files = Object.entries(carts).map(([name, cart]) => ({
+      name,
+      bytes: typeof cart === "string" ? makeCart(cart) : new Uint8Array(cart),
+    }));
+    return library.import(files);
+  };
+
+  lab.play = async (id, options = {}) => {
+    lab.session?.close();
+    lab.events = [];
+    const launch = await prepareLaunch(library, id, options);
+    if (options.fetch) {
+      const normal = launch.fetch;
+      launch.fetch = async (url) => {
+        lab.events.push(["fetch", url]);
+        return normal(url);
+      };
+    }
+    const log = (name) => (...args) => lab.events.push([name, ...args]);
+    lab.session = new EngineSession(launch, {
+      onCrash: log("crash"),
+      onMessages: log("messages"),
+      onImage: log("image"),
+      onCopy: log("copy"),
+      onQuit: log("quit"),
+      onFile: log("file"),
+    });
+    await lab.session.start(document.getElementById("stage"));
+    return launch.bbsId ? "bbs" : "embedded";
+  };
+
+  /** What the cart wrote with printh(). */
+  lab.printed = () => lab.session.log.filter((l) => l.startsWith("> ")).map((l) => l.slice(2));
+  window.lab = lab;
+</script>

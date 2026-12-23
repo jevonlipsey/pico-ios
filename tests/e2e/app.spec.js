@@ -1,0 +1,455 @@
+import { expect, test } from "@playwright/test";
+import { zipSync } from "fflate";
+import { makeCart, makeP8 } from "../helpers/carts.js";
+
+const COUNTER = `-- counter
+-- by tester
+n=0 cartdata("counter_test")
+function _update60() n+=1
+ for b=0,5 do if btnp(b) then printh("> "..b) end end
+end
+function _draw() cls(n\\30%15+1) print(n,2,2,0) end`;
+
+const file = (name, bytes) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(bytes) });
+const card = (page, name) => page.locator("[data-game]").filter({ hasText: name });
+const focused = (page) => page.locator("[data-focused]");
+
+test.beforeEach(async ({ page }) => {
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/status of 404|ERR_|unload is not allowed/.test(m.text())) page.errors.push(m.text());
+  });
+  await page.goto("/");
+  await expect(page.getByText("No games yet")).toBeVisible();
+});
+test.afterEach(({ page }) => expect(page.errors).toEqual([]));
+
+async function add(page, files) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add games" }).first().click();
+  await page.getByRole("button", { name: /From files/ }).click();
+  await (await chooser).setFiles(files);
+}
+
+/** The engine's window. */
+const engine = (page, work, arg) =>
+  page.evaluate(
+    ([source, arg]) => {
+      const frame = document.querySelector("iframe");
+      return frame ? new Function("w", "arg", `return (${source})(w, arg)`)(frame.contentWindow, arg) : null;
+    },
+    [work.toString(), arg],
+  );
+const isPlaying = (page) =>
+  expect
+    .poll(() => engine(page, (w) => !!w.P8?.running && !w.P8.paused).catch(() => false), { timeout: 15_000 })
+    .toBe(true);
+const buttons = (page) => engine(page, (w) => w.pico8_buttons[0]);
+
+async function startGame(page) {
+  await add(page, [file("counter.p8.png", makeCart(COUNTER)), file("second.p8", makeP8(COUNTER))]);
+  await card(page, "Counter").click();
+  await isPlaying(page);
+}
+
+test("import, search, sort, rename, favorite, delete", async ({ page }) => {
+  await add(page, [
+    file("Alpha_One.p8.png", makeCart("-- a\n-- by zoe")),
+    file("beta.p8", makeP8("x=1")),
+    file("pack.zip", zipSync({ "pack/main.p8": makeP8('load("lv2.p8")'), "pack/lv2.p8": makeP8("x=2") })),
+    file("holiday.png", Buffer.from("nope")),
+  ]);
+  const result = page.getByRole("dialog", { name: "Added 3 games, 1 failed" });
+  await expect(result).toContainText("isn't a PICO-8 cart");
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.locator("[data-game]")).toHaveCount(3);
+  await expect(card(page, "Alpha one").locator("img")).toBeVisible();
+
+  await page.getByRole("searchbox").fill("ALPHA one");
+  await expect(page.locator("[data-game]")).toHaveCount(1);
+  await page.getByRole("searchbox").fill("zoe");
+  await expect(page.locator("[data-game]")).toHaveCount(1);
+  await page.getByRole("searchbox").fill("nothing");
+  await page.getByRole("button", { name: "Show all" }).click();
+
+  await page.getByRole("button", { name: "Recent" }).click();
+  await page.getByRole("button", { name: "Name", exact: true }).click();
+  await expect(page.locator("[data-game]")).toContainText(["Alpha one", "Beta", "Main"]);
+
+  await card(page, "Beta").click({ button: "right" });
+  await page.getByRole("button", { name: "Add to favorites" }).click();
+  await expect(page.getByRole("heading", { name: "Favorites" })).toBeVisible();
+  await expect(page.locator("[data-game]")).toContainText(["Beta", "Alpha one", "Main"]);
+
+  await card(page, "Main").click({ button: "right" });
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.locator("[role=dialog] input").fill("My Quest");
+  await page.keyboard.press("Enter");
+  await expect(card(page, "My Quest")).toBeVisible();
+
+  await card(page, "My Quest").click({ button: "right" });
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("dialog", { name: "Delete My Quest?" })).toContainText("its 1 other carts");
+  await page.getByRole("dialog", { name: "Delete My Quest?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator("[data-game]")).toHaveCount(2);
+
+  await page.reload();
+  await expect(page.locator("[data-game]")).toContainText(["Beta", "Alpha one"]);
+});
+
+test("play, pause, save, load and leave without reloading", async ({ page }) => {
+  await page.evaluate(() => (window.samePage = true));
+  await startGame(page);
+  await expect(page.getByTestId("loading")).toBeHidden();
+
+  const frames = () => engine(page, (w) => w.P8.ticks());
+  await page.locator('[data-control="menu"]').click({ force: true, position: { x: 30, y: 10 } });
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await page.getByRole("button", { name: "Save state" }).click();
+  await expect(page.getByText("Saved in slot 1")).toBeVisible();
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await isPlaying(page);
+
+  // touch controls still work after saving
+  const o = page.locator('[data-button="o"]');
+  const box = await o.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect.poll(() => buttons(page)).toBe(16);
+  await page.mouse.up();
+  await expect.poll(() => buttons(page)).toBe(0);
+
+  const before = await frames();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Load state" }).click();
+  await expect(page.locator("[data-save] img")).toBeVisible();
+  await page.locator("[data-save]").click();
+  await isPlaying(page);
+  expect(await frames()).toBeLessThan(before + 1000);
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  // recently played comes first
+  await expect(page.locator("[data-game]").first()).toContainText("Counter");
+  expect(await page.evaluate(() => window.samePage)).toBe(true);
+
+  // the autosave is offered
+  await expect
+    .poll(async () => {
+      await card(page, "Counter").click({ button: "right" });
+      await expect(page.getByRole("dialog")).toBeVisible();
+      const has = await page.getByRole("button", { name: /Continue/ }).count();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      return has;
+    })
+    .toBe(1);
+  await card(page, "Counter").click({ button: "right" });
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await isPlaying(page);
+  expect(await frames()).toBeGreaterThan(1000);
+});
+
+test("switching games and playing many in a row", async ({ page }) => {
+  await startGame(page);
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Next game" }).click();
+    await expect(page).toHaveURL(i % 2 ? /cart=counter/ : /cart=second/);
+    await isPlaying(page);
+    await expect(page.locator("iframe")).toHaveCount(1);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+});
+
+test("everything works with a gamepad", async ({ page }) => {
+  await add(page, [file("a.p8.png", makeCart(COUNTER)), file("b.p8.png", makeCart(COUNTER))]);
+  await expect(page.locator("[data-game]")).toHaveCount(2);
+  await page.evaluate(() => {
+    window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+    navigator.getGamepads = () => [window.pad];
+  });
+  // held for some frames, however slow this machine is
+  const press = (button, frames = 5) =>
+    page.evaluate(
+      async ([button, frames]) => {
+        const wait = async (n) => {
+          while (n--) await new Promise((r) => requestAnimationFrame(r));
+        };
+        window.pad.buttons[button].pressed = true;
+        await wait(frames);
+        window.pad.buttons[button].pressed = false;
+        await wait(4);
+      },
+      [button, frames],
+    );
+  const [A, B, Y, SELECT, START, UP, DOWN, LEFT, RIGHT] = [0, 1, 3, 8, 9, 12, 13, 14, 15];
+
+  const pressUntil = async (text) => {
+    for (let i = 0; i < 20; i++) {
+      if ((await focused(page).last().textContent()).includes(text)) return;
+      await press(DOWN);
+    }
+    throw new Error(`${text} cannot be reached`);
+  };
+
+  await press(DOWN);
+  await expect(focused(page)).toHaveCount(1);
+  const [first, second] = await page.locator("[data-game]").evaluateAll((l) => l.map((e) => e.dataset.game));
+  for (let i = 0; i < 3; i++) await press(DOWN);
+  await expect(focused(page)).toHaveAttribute("data-game", first);
+  await press(RIGHT);
+  await expect(focused(page)).toHaveAttribute("data-game", second);
+  await press(LEFT);
+
+  // the card menu, and closing it without starting the game
+  await press(Y);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await press(DOWN);
+  await press(B);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(focused(page)).toHaveAttribute("data-game", first);
+
+  // settings and back, one screen per press
+  for (let i = 0; i < 3; i++) await press(UP);
+  await press(RIGHT);
+  await press(RIGHT);
+  await press(A);
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await pressUntil("Keyboard");
+  await press(A);
+  await expect(page).toHaveURL(/settings\/input/);
+  await page.waitForTimeout(300);
+  await press(B);
+  await expect(page).toHaveURL(/settings$/);
+  await page.waitForTimeout(300);
+  await press(B);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await page.waitForTimeout(300);
+
+  // straight down from the settings button is the card on the right
+  for (let i = 0; i < 3; i++) await press(DOWN);
+  await expect(focused(page)).toHaveAttribute("data-game", second);
+  await press(LEFT);
+  await expect(focused(page)).toHaveAttribute("data-game", first);
+  // held for long: must start once, and not press O in the game
+  await press(A, 40);
+  await isPlaying(page);
+  await page.evaluate(() => (window.pad.buttons[9].pressed = true));
+  await expect.poll(() => buttons(page)).toBe(64);
+  await page.evaluate(() => (window.pad.buttons[9].pressed = false));
+  await press(START);
+  await press(SELECT);
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await press(B);
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await isPlaying(page);
+  await press(SELECT);
+  await press(UP);
+  await pressUntil("Exit");
+  await press(A);
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+});
+
+test("keyboard works on a fresh install and can be changed", async ({ page }) => {
+  await startGame(page);
+  await page.keyboard.down("KeyZ");
+  await expect.poll(() => buttons(page)).toBe(16);
+  await page.keyboard.up("KeyZ");
+  await page.keyboard.down("ArrowLeft");
+  await expect.poll(() => buttons(page)).toBe(1);
+  await page.keyboard.up("ArrowLeft");
+  await page.goBack();
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("switch", { name: /Swap O and X/ }).click();
+  await page.getByRole("button", { name: /Keyboard/ }).click();
+  await page.getByRole("button", { name: "Add a key for Button O" }).click();
+  await page.keyboard.press("KeyX");
+  await expect(page.getByRole("dialog")).toContainText("X is already used");
+  await page.getByRole("button", { name: "Replace" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/settings$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+
+  await card(page, "Counter").click();
+  await isPlaying(page);
+  await page.keyboard.down("KeyX");
+  await expect.poll(() => buttons(page)).toBe(16);
+  await page.keyboard.up("KeyX");
+});
+
+test("moving the touch controls", async ({ page }) => {
+  await startGame(page);
+  const before = await page.locator('[data-control="dpad"]').boundingBox();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Move controls" }).click();
+  const box = page.locator('[data-edit="dpad"]');
+  await box.hover();
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 40, before.y + before.height / 2 + 50, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("slider").fill("0.8");
+  await page.getByRole("button", { name: "Done" }).click();
+  await isPlaying(page);
+  const after = await page.locator('[data-control="dpad"]').boundingBox();
+  expect(after.width).toBeCloseTo(before.width * 0.8, 0);
+  expect(after.y).toBeGreaterThan(before.y + 20);
+  await page.reload();
+  await expect(page.locator('[data-control="dpad"]')).toBeVisible();
+  expect((await page.locator('[data-control="dpad"]').boundingBox()).y).toBeCloseTo(after.y, 0);
+});
+
+test("links open games", async ({ page }) => {
+  await startGame(page);
+  await page.goBack();
+  await page.evaluate(() => window.openLink("pocket8://play?cart=second.p8.png"));
+  await isPlaying(page);
+  await expect(page).toHaveURL(/cart=second/);
+  // another one while a game runs
+  await page.evaluate(() => window.openLink("pocket8://play?cart=counter.p8.png"));
+  await expect(page).toHaveURL(/cart=counter/);
+  await isPlaying(page);
+  await page.evaluate(() => window.openLink("pocket8://play?cart=missing.p8.png"));
+  await expect(page.getByText("not in your library")).toBeVisible();
+});
+
+test("the test cart runs", async ({ page }) => {
+  await page.getByRole("button", { name: "Try the test cart" }).click();
+  await isPlaying(page);
+  await expect(page).toHaveURL(/pocket8_test/);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("backup and restore", async ({ page }) => {
+  await startGame(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save state" }).click();
+  await isPlaying(page);
+  await page.goBack();
+  await card(page, "Counter").click({ button: "right" });
+  await page.getByRole("button", { name: "Add to favorites" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Back up everything/ }).click();
+  const path = await (await download).path();
+
+  await page.getByRole("button", { name: /Delete all games/ }).click();
+  await page.getByRole("button", { name: "Delete all", exact: true }).click();
+  await expect(page.getByText("No games yet")).toBeVisible();
+  await page.evaluate(async () => {
+    const { storage } = await import("/src/services/storage.js");
+    await storage.removeFolder("Saves");
+  });
+  const { readFileSync } = await import("node:fs");
+  await add(page, [file("backup.zip", readFileSync(path))]);
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText(/Restored 2 carts and [12] saves?/)).toBeVisible();
+  await expect(page.locator("[data-game]")).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Favorites" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /Saved games/ }).click();
+  await page.locator("[data-save]").first().click();
+  await isPlaying(page);
+});
+
+const TWO_PLAYERS = `-- two players
+function _update60() end
+function _draw() cls(0)
+ for p=0,7 do if btn(🅾️,p) then rectfill(p*16,0,p*16+15,15,8+p) end end
+ rectfill(0,100,127,127,12)
+end`;
+
+test("playing together on two devices", async ({ page, context }) => {
+  await add(page, [file("duel.p8.png", makeCart(TWO_PLAYERS.replace("🅾️", "4"))), file("counter.p8.png", makeCart(COUNTER))]);
+  await card(page, "Duel").click();
+  await isPlaying(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Play together: off" }).click();
+  await expect(page.getByRole("button", { name: "Play together: on" })).toBeVisible();
+
+  const guest = await context.newPage();
+  guest.on("pageerror", (e) => page.errors.push(`guest: ${e.message}`));
+  await guest.goto("/#/settings");
+  await guest.getByRole("button", { name: /Join a nearby game/ }).click();
+  await guest.getByRole("button", { name: /Duel/ }).click();
+  await expect(guest.getByText("You are player 2")).toBeVisible();
+  await expect(guest.getByTestId("guest-paused")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play together: 1 joined" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await isPlaying(page);
+  await expect(guest.getByTestId("guest-paused")).toBeHidden();
+
+  const pixel = (x, y) =>
+    guest.getByTestId("guest-picture").evaluate((c, [x, y]) => [...c.getContext("2d").getImageData(x, y, 1, 1).data], [x, y]);
+  await expect.poll(() => pixel(64, 110)).toEqual([41, 173, 255, 255]);
+
+  // the guest's button is player 2, here and in the picture that comes back
+  const box = await guest.locator('[data-button="o"]').boundingBox();
+  await guest.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await guest.mouse.down();
+  await expect.poll(() => engine(page, (w) => w.pico8_buttons.slice(0, 3))).toEqual([0, 16, 0]);
+  await expect.poll(() => pixel(20, 8)).toEqual([255, 163, 0, 255]);
+  await guest.mouse.up();
+  await expect.poll(() => pixel(20, 8)).toEqual([0, 0, 0, 255]);
+
+  // the room stays open when the host changes the game
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Next game" }).click();
+  await expect(page).toHaveURL(/cart=counter/);
+  await isPlaying(page);
+  await expect.poll(async () => (await pixel(127, 127)).join()).not.toBe("41,173,255,255");
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(guest.getByText("The game is over")).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Join a game" })).toBeVisible();
+  await guest.close();
+});
+
+test("two players on one screen", async ({ page }) => {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Players/ }).click();
+  await page.getByRole("switch", { name: "Player 1" }).click();
+  await expect(page.getByRole("switch", { name: "Player 1" })).toBeChecked();
+  await page.getByRole("switch", { name: "Player 2" }).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await startGame(page);
+  await expect(page.locator("[data-control]")).toHaveCount(6);
+
+  const masks = () => engine(page, (w) => w.pico8_buttons.slice(0, 3));
+  const finger = (type, id, x, y) =>
+    page.getByTestId("touch-controls").evaluate(
+      (el, [type, pointerId, clientX, clientY]) =>
+        el.dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY, pointerType: "touch", bubbles: true, cancelable: true })),
+      [type, id, x, y],
+    );
+  const middle = async (selector) => {
+    const b = await page.locator(selector).boundingBox();
+    return [b.x + b.width / 2, b.y + b.height / 2, b.width];
+  };
+  // capture needs a real finger
+  await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}));
+  const [ox, oy] = await middle('[data-control="p2.buttons"] [data-button="o"]');
+  const [dx, dy, size] = await middle('[data-control="dpad"]');
+  await finger("pointerdown", 5, ox, oy);
+  await finger("pointerdown", 6, dx + size * 0.35, dy);
+  await expect.poll(masks).toEqual([2, 16, 0]);
+  await finger("pointerup", 5, ox, oy);
+  await finger("pointerup", 6, dx, dy);
+  await expect.poll(masks).toEqual([0, 0, 0]);
+
+});

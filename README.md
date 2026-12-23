@@ -37,11 +37,16 @@ https://github.com/user-attachments/assets/ec24f92e-d29a-4319-8293-439487d60b35
   <img src="assets/xzero-joystick.gif" width="50%" alt="joystick" />
 </p>
 
-- **Smart Library**: Automatically extracts cartridge labels and metadata, presenting your collection in a polished grid.
+- **Smart Library**: Automatically extracts cartridge labels and metadata, presenting your collection in a polished grid. Search, sort, favorites and folders included.
 
 <p align="center">
   <img src="assets/libscroll-new.gif" width="20%" alt="libscroll" />
 </p>
+
+- **Multicart Games**: Import all carts of a game (or its ZIP) and Pocket8 works out which ones belong together.
+- **Sync & Backup**: Keep carts and saves the same on all your devices through a folder in iCloud Drive, or save everything to one file.
+- **Play Together**: Up to 8 players, with gamepads, two sets of touch controls, or other iPhones and iPads nearby over Wi-Fi or Bluetooth. Only one of them needs the game.
+- **Your Setup**: Move and resize the touch controls, change the keyboard, fast-forward, record GIFs, or turn on the CRT screen.
 
 ## Technical Look
 
@@ -49,7 +54,8 @@ The core engineering challenge was **reconciling the asynchronous nature of mobi
 
 PICO-8 demands a synchronous file system. Bridging this to mobile required completely reverse-engineering the Emscripten boot sequence.
 
-- **Bootloader Hijacking:** The engine defaults to booting the standard "JELPI" demo cart. To bypass this, I had to intercept the `Module.preRun` lifecycle, manually injecting user code into the WASM heap and forcing the pointer to the correct entry point before the runtime could initialize.
+- **Disposable Engines:** The engine can only start once per page. Every game gets a fresh one in its own frame, which is thrown away when you leave. That frees all of its memory, and the app never has to reload.
+- **Cart Codec:** Pocket8 reads and writes the cart format itself, including PICO-8's code compression. That is how it knows titles and authors, and which carts load each other.
 - **True State Persistence:** I architected a system that dumps the _entire simulated RAM_ into a serialized blob. I implemented **GZIP** compression to keep these memory snapshots lightweight, allowing for atomic, instant state restoration.
 
 It’s _not_ a browser wrapper; it’s a custom runtime environment built for native mobile hardware. Enjoy the speeds!
@@ -104,13 +110,16 @@ Currently in the App Store review process now.
 ### Build from Source
 
 ```bash
-npm install && npx cap sync
+npm install
+npm run sync
 npx cap open ios
 ```
 
+`npm run dev` runs the app in the browser, and `npm run check` runs all tests. See also [starting games from other apps](docs/frontends.md) and [releasing](docs/releasing.md).
+
 ## How to Get Games
 
-Pocket8 plays standard `.p8.png` PICO-8 cartridges.
+Pocket8 plays standard `.p8.png` and `.p8` PICO-8 cartridges, also inside a ZIP.
 
 ### 1. Find a Game
 
@@ -118,7 +127,7 @@ Tap the **Globe Icon** in the app to open the [Lexaloffle BBS](https://www.lexal
 
 ### 2. Save the Cartridge
 
-**Important:** You need the **cartridge image file**, not a ZIP or EXE.
+**Important:** You need the **cartridge image file**, not an EXE or a web export.
 
 1.  Find the small square image that looks like a game cartridge (labelled "Cart").
 2.  **Desktop:** Right-click the image -> "Save Image As".
@@ -126,7 +135,7 @@ Tap the **Globe Icon** in the app to open the [Lexaloffle BBS](https://www.lexal
 
 ### 3. Import
 
-Open Pocket8, tap the `+` icon, and select the `.p8.png` file you just saved.
+Open Pocket8, tap the `+` icon, and select the file you just saved. You can also copy the cart image or its BBS link and choose **Paste**, or share the file to Pocket8 from another app.
 
 > **Coming Soon: Tap to Play**
 > I am currently collaborating with Zep (Lexaloffle) on an official integration! Soon, you will be able to hit "Play" directly on the BBS website, and it will automatically launch the game inside Pocket8. This feature is in alpha and may not work for all carts at the moment.
