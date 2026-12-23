@@ -39,7 +39,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places) |
 | `src/services/` | Storage, BBS, deep links, pickers, share, backup |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
-| `ios/App/App/*Plugin.swift` | Native plugins, registered in `AppDelegate`. `NearbySession.swift` has the networking, without Capacitor |
+| `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
 | `scripts/`, `docs/` | AltStore PAL source, how to release, how frontends start games |
 
 ## How it works

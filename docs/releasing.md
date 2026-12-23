@@ -2,6 +2,7 @@
 
 1. Set the version in `package.json` and in Xcode (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`).
 2. `npm run check`, then `npm run sync`.
+   Then open it once on a real device with the newest iOS. Compiling is not enough: iOS 27 stops apps at launch that do not use scenes.
 3. Archive the scheme **Pocket8** in Xcode and upload it for the App Store.
 
 ## AltStore and SideStore
