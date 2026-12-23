@@ -10,15 +10,12 @@ android {
 apply from: "../capacitor-cordova-android-plugins/cordova.variables.gradle"
 dependencies {
     implementation project(':boengli-capacitor-fullscreen')
-    implementation project(':capacitor-action-sheet')
     implementation project(':capacitor-app')
-    implementation project(':capacitor-browser')
-    implementation project(':capacitor-dialog')
+    implementation project(':capacitor-clipboard')
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-haptics')
     implementation project(':capacitor-share')
     implementation project(':capawesome-capacitor-file-picker')
-    implementation project(':daniele-rolli-capacitor-scoped-storage')
 
 }
 
