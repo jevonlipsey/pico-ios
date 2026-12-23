@@ -1,9 +1,7 @@
-var _cartname = window._cartname || ["cart.png"];
-var _cartdat = window._cartdat;
+// [pocket8] frame.js declares _cartname, _cartdat and Module before this loads
 var _cdpos = 0;
-iii = 0;
+var iii = 0;
 var ciii = 0;
-var _cartdat = window._cartdat || [];
 var Module = typeof Module !== "undefined" ? Module : {};
 if (!Module.expectedDataFileDownloads) {
   Module.expectedDataFileDownloads = 0;
@@ -2141,27 +2139,27 @@ var ASM_CONSTS = [
     try {
       FS.mount(IDBFS, {}, "/user_data");
     } catch (e) {
-      console.warn(
-        "☢️ [Nuclear] Ignored FS.mount error (likely already mounted)",
-        e
-      );
+      console.warn("could not mount /user_data", e);
     }
+    // [pocket8] always finish mounting (a storage error used to hang the boot
+    // screen) and let the host restore saves before the cart starts
     FS.syncfs(true, function (err) {
-      if (!err) {
-        console.log("codo: mounted filesystem.\n");
+      if (err) console.warn("could not read saved data", err);
+      [
+        "/user_data/cdata",
+        "/user_data/cstore",
+        "/user_data/carts",
+        "/user_data/backup",
+        "/user_data/plates",
+        "/user_data/bbs",
+        "/user_data/bbs/carts",
+        "/user_data/bbs/labels",
+      ].forEach(mkdir_0);
+      var done = function () {
         codo_mounted_filesystem = 1;
-        mkdir_0("/user_data/cdata");
-        mkdir_0("/user_data/cstore");
-        mkdir_0("/user_data/carts");
-        mkdir_0("/user_data/backup");
-        mkdir_0("/user_data/plates");
-        mkdir_0("/user_data/bbs");
-        mkdir_0("/user_data/bbs/carts");
-        mkdir_0("/user_data/bbs/labels");
-      } else {
-        console.log("** could not mount filesystem\n");
-        console.log(err);
-      }
+      };
+      if (Module["pocket8OnMount"]) Module["pocket8OnMount"](done);
+      else done();
     });
   },
   function () {
@@ -2229,6 +2227,11 @@ var ASM_CONSTS = [
     download_browser_file(UTF8ToString($0, $1), UTF8ToString($2, $3));
   },
   function ($0, $1, $2, $3, $4, $5) {
+    // [pocket8] gifs and screenshots go to the host
+    if (Module["pocket8OnImage"]) {
+      Module["pocket8OnImage"](UTF8ToString($0, $1));
+      return;
+    }
     if (typeof p8img !== "undefined") {
       p8img.src = "";
     }
@@ -2292,7 +2295,12 @@ var ASM_CONSTS = [
     }
   },
   function ($0) {
-    var str = window.location.hostname;
+    // [pocket8] stat(102): the host decides what site the cart thinks it is on
+    var str =
+      typeof Module["pocket8Hostname"] === "string"
+        ? Module["pocket8Hostname"]
+        : window.location.hostname;
+    if (!str) return 0; // no site: stat(102) is the number 0
     return allocate(intArrayFromString(str), "i8", ALLOC_NORMAL);
   },
   function ($0, $1) {
@@ -2304,7 +2312,10 @@ var ASM_CONSTS = [
     return val;
   },
   function () {
-    FS.syncfs(false, function (err) {});
+    FS.syncfs(false, function (err) {
+      // [pocket8] tell the host that saved data changed
+      if (Module["pocket8OnFlush"]) Module["pocket8OnFlush"]();
+    });
   },
   function () {
     var val = 0;
@@ -2395,8 +2406,6 @@ var ASM_CONSTS = [
           audio_log("Buffer Size: " + $0);
           node = codo_audio_context.createScriptProcessor($0, 1, 1);
           node.onaudioprocess = function (e) {
-            // Phase 76: Hard Audio Kill Switch
-            if (window.Pico8Kill) return;
 
             try {
               if (!Module || !Module.ccall) return;
@@ -3360,6 +3369,8 @@ var IDBFS = {
     }
   },
   storeLocalEntry: function (path, entry, callback) {
+    // [pocket8] deleted meanwhile, for example by a game that is just closing
+    if (!entry) return callback(null);
     try {
       if (FS.isDir(entry.mode)) {
         FS.mkdir(path, entry.mode);
@@ -5857,7 +5868,6 @@ function _emscripten_set_main_loop(
   }
   var thisMainLoopId = Browser.mainLoop.currentlyRunningMainloop;
   Browser.mainLoop.runner = function Browser_mainLoop_runner() {
-    if (window.Pico8Kill) return;
     if (ABORT) return;
     if (Browser.mainLoop.queue.length > 0) {
       var start = Date.now();
@@ -5964,14 +5974,6 @@ var Browser = {
     },
     runIter: function (func) {
       if (ABORT) return;
-      // Phase 74: The Silent Ship - Kill Switch
-      if (window.Pico8Kill) {
-        if (window.p8_is_running) {
-          console.log("[Pico8] Kill Switch Active. Halting loop.");
-          window.p8_is_running = false;
-        }
-        return;
-      }
       if (Module["preMainLoop"]) {
         var preRet = Module["preMainLoop"]();
         if (preRet === false) {
@@ -6393,7 +6395,6 @@ var Browser = {
           Browser.fakeRequestAnimationFrame;
       }
       window.requestAnimationFrame((ts) => {
-        if (window.Pico8Kill) return;
         func(ts);
       });
     }
@@ -6420,7 +6421,6 @@ var Browser = {
   },
   safeRequestAnimationFrame: function (func) {
     return Browser.requestAnimationFrame(function () {
-      if (window.Pico8Kill) return;
       if (ABORT) return;
       if (Browser.allowAsyncCallbacks) {
         func();
@@ -6681,7 +6681,8 @@ var Browser = {
   },
 };
 function _SDL_GetTicks() {
-  return (Date.now() - SDL.startTime) | 0;
+  // [pocket8] the host moves this clock forward to run faster than real time
+  return (Date.now() - SDL.startTime + (Module["pocket8ClockOffset"] || 0)) | 0;
 }
 function _SDL_LockSurface(surf) {
   var surfData = SDL.surfaces[surf];
@@ -8865,7 +8866,9 @@ function _abort() {
   Module["abort"]();
 }
 function _emscripten_async_wget_data(url, arg, onload, onerror) {
-  Browser.asyncLoad(
+  // [pocket8] the host resolves requests (local carts first, then the BBS)
+  var load = Module["pocket8Fetch"] || Browser.asyncLoad;
+  load(
     UTF8ToString(url),
     function (byteArray) {
       var buffer = _malloc(byteArray.length);
@@ -54709,7 +54712,7 @@ var asm = /** @suppress {uselessCode} */ (function (global, env, buffer) {
                     k = la(22, 0) | 0;
                     n = k;
                     if (!k) {
-                      Nd(b);
+                      Od(b, 0);
                       Ia = d;
                       return 1;
                     } else {

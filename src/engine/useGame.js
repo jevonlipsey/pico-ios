@@ -1,0 +1,195 @@
+import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
+import { App } from "@capacitor/app";
+import { library } from "../library/library";
+import { states } from "../saves/states";
+import { useSettingsStore } from "../stores/settings";
+import { share } from "../services/share";
+import { stemOf } from "../library/names";
+import { EngineSession } from "./EngineSession";
+import { prepareLaunch } from "./launch";
+
+const AUTOSAVE_EVERY = 5 * 60 * 1000;
+// shorter visits do not replace the automatic save of a longer one
+const WORTH_SAVING = 15 * 1000;
+
+/**
+ * The game on screen: starting, saving, leaving. Reactive, one per player view.
+ *
+ * @param {import("vue").Ref<HTMLElement>} stage where the engine goes
+ * @param {{ onQuit: Function, onCrash: Function, onProblem: (message: string) => void, onNotice: (text: string) => void }} events
+ */
+export function useGame(stage, events) {
+  const settings = useSettingsStore();
+  const session = shallowRef(null);
+  const status = ref("idle"); // starting, running, failed
+  const error = ref("");
+  const downloading = ref(false);
+  const speed = ref(1);
+  const fastHeld = ref(false);
+  const drawListeners = new Set();
+  let id = null;
+  let options = {};
+  let runningSince = 0;
+  let autosaved = false;
+
+  const isRunning = computed(() => status.value === "running");
+
+  /** @param {{ param?: string, state?: string }} [launchOptions] */
+  async function open(gameId, launchOptions = {}) {
+    leave();
+    id = gameId;
+    options = launchOptions;
+    status.value = "starting";
+    error.value = "";
+    speed.value = 1;
+    fastHeld.value = false;
+
+    let mine;
+    try {
+      const launch = await prepareLaunch(library, id, options);
+      if (id !== gameId || !stage.value) return;
+      mine = new EngineSession(launch, {
+        onDraw: () => drawListeners.forEach((draw) => draw(mine.canvas)),
+        onFrame: () => events.onFrame?.(),
+        onFetch: async (request) => {
+          downloading.value = true;
+          await request.catch(() => {});
+          downloading.value = false;
+        },
+        onCrash: (message) => {
+          status.value = "failed";
+          error.value = message;
+          events.onCrash();
+        },
+        onQuit: () => events.onQuit(),
+        onMessages: (lines) => {
+          const text = [].concat(lines).map(String).filter((l) => l.trim()).join("\n");
+          if (/error/i.test(text)) events.onProblem(text);
+        },
+        onCopy: (text) => share.text(text).then(() => events.onNotice("Copied")),
+        onImage: (url) => share.dataUrl(`${stemOf(id)}.${url.slice(11, 14)}`, url),
+        onFile: (name, contents) => share.bytes(name, toBytes(contents)),
+      });
+      session.value = mine;
+      await mine.start(stage.value, { setup: applyAudio });
+      if (session.value !== mine) return;
+      if (options.state) {
+        await loadState(options.state).catch((e) => {
+          console.error("[game] could not load state", e);
+          events.onNotice("This save could not be loaded");
+        });
+        if (session.value !== mine) return;
+      }
+      status.value = "running";
+      runningSince = Date.now();
+      autosaved = !!options.state;
+      library.markPlayed(id).catch((e) => console.warn("[game] could not note play", e));
+    } catch (e) {
+      // closed, or another game was opened while this one started
+      if (id !== gameId || (mine && session.value !== mine)) return;
+      console.error("[game] could not start", gameId, e);
+      status.value = "failed";
+      error.value = e.message || "This game could not be started.";
+    }
+  }
+
+  const toBytes = (contents) =>
+    typeof contents === "string" ? new TextEncoder().encode(contents) : new Uint8Array(contents);
+
+  function applyAudio(target = session.value) {
+    target?.setMuted(settings.muted);
+    target?.setAudioMode(settings.mixAudio ? "ambient" : "auto");
+  }
+  watch([() => settings.muted, () => settings.mixAudio], () => applyAudio());
+  watch([speed, fastHeld], () => session.value?.setSpeed(fastHeld.value ? Math.max(speed.value, 3) : speed.value));
+
+  function close() {
+    session.value?.close();
+    session.value = null;
+    status.value = "idle";
+    downloading.value = false;
+    id = null;
+  }
+
+  const restart = () => open(id, { ...options, state: undefined });
+
+  // ------------------------------------------------------------------ saves
+
+  /** Saves in a new slot. Returns its number. */
+  async function saveState() {
+    const { slot } = await states.save(id, session.value.snapshot());
+    return slot;
+  }
+
+  async function loadState(file) {
+    const target = session.value;
+    const state = await states.load(file);
+    if (target !== session.value) return;
+    target.restore(state);
+    autosaved = true;
+  }
+
+  async function autosave() {
+    if (!isRunning.value) return;
+    if (!autosaved && Date.now() - runningSince < WORTH_SAVING) return;
+    autosaved = true;
+    try {
+      await states.save(id, session.value.snapshot(), { auto: true });
+    } catch (e) {
+      console.error("[game] autosave failed", e);
+    }
+  }
+
+  /** Saves and closes. The picture is gone right away, saving goes on. */
+  function leave() {
+    const saving = autosave();
+    close();
+    return saving;
+  }
+
+  // -------------------------------------------------------------- lifecycle
+
+  function setActive(isActive) {
+    if (isActive) {
+      session.value?.resume("background");
+      return;
+    }
+    if (!session.value || session.value.pauses.has("background")) return;
+    session.value.pause("background");
+    autosave();
+  }
+  const onVisibility = () => setActive(!document.hidden);
+  document.addEventListener("visibilitychange", onVisibility);
+  const listener = App.addListener("appStateChange", ({ isActive }) => setActive(isActive));
+  const timer = setInterval(() => {
+    if (!session.value?.pauses.size) autosave();
+  }, AUTOSAVE_EVERY);
+
+  onUnmounted(() => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisibility);
+    listener.then((l) => l.remove());
+    leave();
+  });
+
+  return {
+    session,
+    status,
+    error,
+    downloading,
+    isRunning,
+    speed,
+    fastHeld,
+    open,
+    close,
+    leave,
+    restart,
+    saveState,
+    loadState,
+    /** Calls back with the canvas after every frame. */
+    onDraw(listener) {
+      drawListeners.add(listener);
+      return () => drawListeners.delete(listener);
+    },
+  };
+}

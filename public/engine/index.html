@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket8 engine</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        outline: none;
+        image-rendering: crisp-edges;
+        image-rendering: pixelated;
+      }
+      /* the engine exchanges clipboard text through this element. it has to be
+         "displayed" for the engine to use it, so it is moved off screen */
+      #codo_textarea {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" width="128" height="128" tabindex="-1"></canvas>
+    <textarea id="codo_textarea" aria-hidden="true" tabindex="-1"></textarea>
+    <script src="frame.js"></script>
+  </body>
+</html>
