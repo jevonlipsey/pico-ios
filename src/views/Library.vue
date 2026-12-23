@@ -53,9 +53,9 @@
         >
           {{ group.name }}
         </h2>
-        <TransitionGroup
-          name="list"
-          tag="div"
+        <component
+          :is="grid.is"
+          v-bind="grid.props"
           class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5"
           data-nav-list
         >
@@ -67,7 +67,7 @@
             @play="play(game.id)"
             @menu="openMenu(game)"
           />
-        </TransitionGroup>
+        </component>
       </section>
     </div>
 
@@ -81,7 +81,7 @@
 </template>
 
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref, TransitionGroup } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import GameCard from "../components/library/GameCard.vue";
 import LibraryHeader from "../components/library/LibraryHeader.vue";
@@ -109,6 +109,11 @@ const groups = computed(() =>
     { name: "Favorites", games: store.favorites },
     { name: store.favorites.length ? "All games" : "", games: store.others },
   ].filter((group) => group.games.length),
+);
+
+// moving cards around is measured one by one, which takes seconds for hundreds
+const grid = computed(() =>
+  store.all.length > 80 ? { is: "div" } : { is: TransitionGroup, props: { name: "list", tag: "div" } },
 );
 
 const clearFilters = () => {

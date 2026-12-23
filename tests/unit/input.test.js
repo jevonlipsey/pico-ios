@@ -6,13 +6,15 @@ import { placeControls } from "../../src/input/layout";
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 
-let input, pads, time;
+let input, pads, time, frames;
 beforeEach(() => {
   pads = [];
   time = 0;
   vi.stubGlobal("navigator", { getGamepads: () => pads });
   vi.stubGlobal("document", { activeElement: null });
   vi.stubGlobal("performance", { now: () => time });
+  frames = [];
+  vi.stubGlobal("requestAnimationFrame", (work) => frames.push(work));
   input = new InputManager();
 });
 
@@ -24,6 +26,27 @@ const pad = (...pressed) => ({
 const key = (type, code, more) =>
   input.handleKey({ isTrusted: true, type, code, preventDefault() {}, ...more });
 const press = (code) => (key("keydown", code), key("keyup", code));
+
+describe("polling", () => {
+  const runFrame = () => frames.splice(0).forEach((work) => work());
+
+  it("rests while nothing is held and no gamepad is there", () => {
+    input.wake();
+    runFrame();
+    expect(frames).toHaveLength(0);
+    key("keydown", "ArrowDown");
+    runFrame();
+    expect(frames).toHaveLength(1);
+    key("keyup", "ArrowDown");
+    runFrame();
+    expect(frames).toHaveLength(0);
+    pads = [pad()];
+    input.wake();
+    input.wake();
+    for (let i = 0; i < 3; i++) runFrame();
+    expect(frames).toHaveLength(1);
+  });
+});
 
 describe("menus", () => {
   it("sends each press once, also when the handler fails", () => {

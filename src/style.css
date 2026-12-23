@@ -77,17 +77,20 @@
     image-rendering: crisp-edges;
   }
 
+  /*
+   * Backgrounds for whole screens. Those are `fixed` and scroll inside, so no
+   * `position` here, and what is drawn on top stays where it is.
+   */
   /* library gradient */
   .bg-pico-gradient {
     background: linear-gradient(180deg, #1a0a2e 0%, #0d0015 40%, #000000 100%);
-    position: relative;
     z-index: 0;
   }
 
   /* halftone pattern overlay */
   .bg-pico-gradient::before {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0;
     z-index: -1;
 
@@ -115,7 +118,7 @@
   /* top left glow */
   .bg-pico-gradient::after {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0;
     z-index: -2;
     background: radial-gradient(
@@ -131,13 +134,12 @@
   /* OLED background w noise*/
   .bg-oled-dark {
     background: #000000;
-    position: relative;
   }
 
   /* subtle corner glow */
   .bg-oled-dark::before {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0;
     pointer-events: none;
     background: radial-gradient(
@@ -150,7 +152,7 @@
   /* noise */
   .bg-oled-dark::after {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0;
     pointer-events: none;
     opacity: 0.04;

@@ -174,6 +174,7 @@ test("everything works with a gamepad", async ({ page }) => {
   await page.evaluate(() => {
     window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     navigator.getGamepads = () => [window.pad];
+    window.dispatchEvent(new Event("gamepadconnected"));
   });
   // held for some frames, however slow this machine is
   const press = (button, frames = 5) =>
@@ -452,4 +453,33 @@ test("two players on one screen", async ({ page }) => {
   await finger("pointerup", 6, dx, dy);
   await expect.poll(masks).toEqual([0, 0, 0]);
 
+});
+
+test("screens scroll inside, and the library stays where it was", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await add(page, Array.from({ length: 24 }, (_, i) => file(`g${i}.p8`, makeP8(COUNTER))));
+  await expect(page.locator("[data-game]")).toHaveCount(24);
+  const library = page.getByTestId("library");
+  await library.evaluate((el) => (el.scrollTop = 400));
+  const rows = () => page.locator("[data-game]").first().evaluate((el) => el.getBoundingClientRect().top);
+  const before = await rows();
+
+  // pulling down in the middle of the list only scrolls
+  await library.evaluate((el) => {
+    const touch = (y) => [new Touch({ identifier: 1, target: el, clientX: 100, clientY: y })];
+    el.dispatchEvent(new TouchEvent("touchstart", { touches: touch(100), bubbles: true }));
+    el.dispatchEvent(new TouchEvent("touchmove", { touches: touch(300), bubbles: true }));
+  });
+  await expect(page.getByText("Pull to refresh")).toHaveCSS("opacity", "0");
+
+  for (const path of ["settings", "settings/input", "settings/players", "settings/saves", "join"]) {
+    await page.evaluate((path) => (location.hash = `#/${path}`), path);
+    await expect(library).toBeHidden();
+    const heights = await page.evaluate(() => [document.documentElement.scrollHeight, document.querySelector("main").clientHeight]);
+    expect(heights, path).toEqual([500, 500]);
+  }
+  await page.evaluate(() => (location.hash = "#/"));
+  await expect(library).toBeVisible();
+  expect(await library.evaluate((el) => el.scrollTop)).toBe(400);
+  await expect.poll(rows).toBe(before);
 });

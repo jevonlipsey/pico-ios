@@ -59,32 +59,46 @@ export class InputManager {
     this.blockedButtons = new Array(8).fill(0);
     this.deviceListeners = new Set();
     this.device = "touch";
-    this.poll = this.poll.bind(this);
+    this.frame = null;
+    this.loop = this.loop.bind(this);
   }
 
   start() {
     if (this.stop) return;
     const onKey = (e) => this.handleKey(e);
     const release = () => this.releaseAll();
-    const onVisibility = () => document.hidden && release();
+    // browsers only show a gamepad after its first press, which sends an event
+    const wake = () => this.wake();
+    const onVisibility = () => (document.hidden ? release() : wake());
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     window.addEventListener("blur", release);
     document.addEventListener("visibilitychange", onVisibility);
-    let frame;
-    const loop = () => {
-      this.poll();
-      frame = requestAnimationFrame(loop);
-    };
-    loop();
+    window.addEventListener("gamepadconnected", wake);
+    window.addEventListener("focus", wake);
+    wake();
     this.stop = () => {
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(this.frame);
+      this.frame = null;
+      window.removeEventListener("gamepadconnected", wake);
+      window.removeEventListener("focus", wake);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", release);
       document.removeEventListener("visibilitychange", onVisibility);
       this.stop = null;
     };
+  }
+
+  /** Polls every frame, but only while there is something to poll. */
+  wake() {
+    this.frame ??= requestAnimationFrame(this.loop);
+  }
+
+  loop() {
+    this.frame = null;
+    this.poll();
+    if (this.keys.size || this.gamepads().length) this.wake();
   }
 
   /** @param {{keymap?: object, swapButtons?: boolean, players?: {keyboard: number, gamepad: number}}} settings */
@@ -167,7 +181,9 @@ export class InputManager {
       (game && e.code === "Tab");
     if (isUsed || game?.onKey) e.preventDefault();
     if (game?.onKey && e.code !== "Escape") game.onKey(e);
-    if (!e.repeat) this.poll();
+    if (e.repeat) return;
+    this.poll();
+    this.wake(); // for repeating
   }
 
   keyMask() {
@@ -188,7 +204,9 @@ export class InputManager {
 
   /** Bits held by a player on another device. */
   setRemote(player, mask) {
+    if (mask === this.remote[player]) return;
     this.remote[player] = mask;
+    this.poll();
   }
 
   releaseAll() {
