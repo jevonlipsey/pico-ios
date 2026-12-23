@@ -23,9 +23,22 @@ async function show(options) {
 
 /** Opens the share sheet. In the browser, downloads instead. */
 export const share = {
-  async bytes(name, bytes) {
-    if (isNative) return show({ files: [await storage.writeTemporary(name, bytes)] });
-    const url = URL.createObjectURL(new Blob([bytes]));
+  bytes: (name, bytes) => share.stream(name, (write) => write(bytes)),
+
+  /**
+   * For big files: `produce` gets a function that writes the next piece.
+   * @param {string} name
+   * @param {(write: (bytes: Uint8Array) => Promise<void>) => Promise<void>} produce
+   */
+  async stream(name, produce) {
+    if (isNative) {
+      const file = await storage.temporaryFile(name);
+      await produce((bytes) => file.append(bytes));
+      return show({ files: [await file.uri()] });
+    }
+    const pieces = [];
+    await produce(async (bytes) => void pieces.push(bytes));
+    const url = URL.createObjectURL(new Blob(pieces));
     download(name, url);
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     return true;

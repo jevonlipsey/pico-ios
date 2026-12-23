@@ -8,6 +8,9 @@ export const CARTS = "Carts";
 export const SAVES = "Saves";
 export const CARTDATA = "Saves/cartdata";
 
+// for the share sheet, emptied before the next file goes there
+const SHARED = "shared";
+
 const directory = Directory.Documents;
 const ROOT = Capacitor.getPlatform() === "android" ? "Pocket8/" : "";
 const at = (path) => ({ path: ROOT + path, directory });
@@ -59,14 +62,17 @@ export const storage = {
   /** Only gives an empty list if the folder is empty or does not exist. */
   listStrict: async (path) => ((await storage.exists(path)) ? entriesOf(path) : []),
 
-  async exists(path) {
+  /** Size and time of a file, or null. */
+  async stat(path) {
     try {
-      await Filesystem.stat(at(path));
-      return true;
+      const { size, mtime } = await Filesystem.stat(at(path));
+      return { size: size || 0, mtime: Number(mtime) || 0 };
     } catch {
-      return false;
+      return null;
     }
   },
+
+  exists: async (path) => (await storage.stat(path)) !== null,
 
   async ensureFolder(path) {
     if (await this.exists(path)) return;
@@ -100,13 +106,29 @@ export const storage = {
     return (await Filesystem.getUri(at(path))).uri;
   },
 
-  /** Writes a file for the share sheet, outside the user's folder. */
-  async writeTemporary(name, bytes) {
-    const { uri } = await Filesystem.writeFile({
-      path: name,
-      directory: Directory.Cache,
-      data: toBase64(bytes),
-    });
-    return uri;
+  /**
+   * A file for the share sheet, outside the user's folder. It is written piece
+   * by piece, so a big one never has to be in memory as a whole.
+   */
+  async temporaryFile(name) {
+    const file = { path: `${SHARED}/${name}`, directory: Directory.Cache };
+    await Filesystem.rmdir({ path: SHARED, directory: Directory.Cache, recursive: true }).catch(() => {});
+    await Filesystem.writeFile({ ...file, data: "", recursive: true });
+    return {
+      append: (bytes) => Filesystem.appendFile({ ...file, data: toBase64(bytes) }),
+      uri: async () => (await Filesystem.getUri(file)).uri,
+    };
+  },
+
+  /** Reads a file that is not in the user's folder, by its URL. */
+  async readUri(uri) {
+    try {
+      // much lighter than base64, which matters for big zips
+      const response = await fetch(Capacitor.convertFileSrc(uri));
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      // the slow way always works
+    }
+    return fromBase64((await Filesystem.readFile({ path: uri })).data);
   },
 };

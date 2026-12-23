@@ -3,6 +3,7 @@
     <div
       v-for="save in saves"
       :key="save.file"
+      :ref="(el) => watchRow(el, save.file)"
       class="flex items-stretch rounded-xl bg-white/5 border border-white/5 overflow-hidden"
     >
       <button
@@ -32,14 +33,14 @@
 </template>
 
 <script setup>
-import { onUnmounted, reactive, watch } from "vue";
+import { onUnmounted, reactive } from "vue";
 import { states } from "../saves/states";
 import { share } from "../services/share";
 import { storage, SAVES } from "../services/storage";
 import { useDialogs } from "../composables/useDialogs";
 import { useToast } from "../composables/useToast";
 
-const props = defineProps({ saves: { type: Array, required: true } });
+defineProps({ saves: { type: Array, required: true } });
 const emit = defineEmits(["load", "changed"]);
 const { choose, confirm } = useDialogs();
 const { showToast } = useToast();
@@ -48,24 +49,37 @@ const nameOf = (save) => (save.isAuto ? "Autosave" : `Slot ${save.slot || 1}`);
 const formatDate = (time) =>
   time ? new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 
-// one after another: each picture is inside a file of about a megabyte
+// each picture is inside a file of about a megabyte, so only what is on screen
+// is read, one after another
 const pictures = reactive({});
-let stopped = false;
+const rows = new Map();
 let loading = Promise.resolve();
-watch(
-  () => props.saves,
-  (saves) => {
-    loading = loading.then(async () => {
-      for (const { file } of saves.slice(0, 30)) {
-        if (stopped) return;
-        if (file in pictures) continue;
+const observer = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries) {
+      const { file } = target.dataset;
+      if (!isIntersecting || file in pictures) continue;
+      loading = loading.then(async () => {
+        if (rows.get(file) !== target || file in pictures) return;
         pictures[file] = await states.screenshot(file).catch(() => null);
-      }
-    });
+      });
+    }
   },
-  { immediate: true },
+  { rootMargin: "200px" },
 );
-onUnmounted(() => (stopped = true));
+function watchRow(el, file) {
+  if (rows.get(file) === el) return;
+  if (rows.has(file)) observer.unobserve(rows.get(file));
+  rows.delete(file);
+  if (!el) return;
+  el.dataset.file = file;
+  rows.set(file, el);
+  observer.observe(el);
+}
+onUnmounted(() => {
+  observer.disconnect();
+  rows.clear();
+});
 
 async function openMenu(save) {
   const action = await choose({

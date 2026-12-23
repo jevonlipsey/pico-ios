@@ -145,9 +145,13 @@ async function makeBackup() {
   busy.value = true;
   showToast("Packing...", { duration: 60000 });
   try {
-    const bytes = await backup.create();
-    showToast("Backup ready");
-    await share.bytes(`Pocket8 ${new Date().toISOString().slice(0, 10)}.zip`, bytes);
+    await share.stream(`Pocket8 ${new Date().toISOString().slice(0, 10)}.zip`, async (write) => {
+      await backup.create(write);
+      showToast("Backup ready");
+    });
+  } catch (e) {
+    console.error("[backup] failed", e);
+    showToast("The backup could not be made");
   } finally {
     busy.value = false;
   }

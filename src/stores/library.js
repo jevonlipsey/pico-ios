@@ -1,5 +1,6 @@
 import { defineStore, storeToRefs } from "pinia";
 import { computed, ref, shallowRef } from "vue";
+import { App } from "@capacitor/app";
 import { library } from "../library/library";
 import { matchesSearch } from "../library/names";
 import { useSettingsStore } from "./settings";
@@ -43,6 +44,8 @@ export const useLibraryStore = defineStore("library", () => {
     if (folder.value && !folders.value.includes(folder.value)) folder.value = "";
   };
   library.onChange(refresh);
+  // files may have been added or deleted in the Files app
+  App.addListener("appStateChange", ({ isActive }) => isActive && ready.value && !quiet && rescan());
 
   async function load() {
     try {

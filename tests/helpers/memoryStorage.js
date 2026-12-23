@@ -8,7 +8,7 @@ export function createMemoryStorage() {
     return files.get(path).data;
   };
   const under = (path) => [...files.keys()].filter((p) => p.startsWith(`${path}/`));
-  return {
+  const storage = {
     files,
     writeBytes: (path, bytes) => write(path, Uint8Array.from(bytes)),
     readBytes: read,
@@ -28,6 +28,11 @@ export function createMemoryStorage() {
       }
       return [...entries.values()];
     },
+    listStrict: (path) => storage.list(path),
+    stat: async (path) => {
+      const file = files.get(path);
+      return file ? { size: file.data.length, mtime: file.mtime } : null;
+    },
     exists: async (path) => files.has(path) || under(path).length > 0,
     ensureFolder: async () => {},
     async remove(path) {
@@ -35,10 +40,12 @@ export function createMemoryStorage() {
     },
     removeFolder: async (path) => under(path).forEach((p) => files.delete(p)),
     async rename(from, to) {
+      // like iOS
+      if (files.has(to)) throw new Error(`already there: ${to}`);
       files.set(to, { data: await read(from), mtime: files.get(from).mtime });
       files.delete(from);
     },
     uri: async (path) => `file:///${path}`,
-    writeTemporary: async (name) => `file:///tmp/${name}`,
   };
+  return storage;
 }

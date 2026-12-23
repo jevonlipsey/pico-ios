@@ -193,7 +193,16 @@ export class Library {
     return this.exclusive(async () => {
       const found = new Map();
       const visit = async (folder) => {
-        for (const entry of await storage.list(folder ? cartPath(folder) : CARTS)) {
+        let entries;
+        try {
+          entries = await storage.listStrict(folder ? cartPath(folder) : CARTS);
+        } catch (e) {
+          // not readable right now, which does not mean that it is empty
+          console.warn("[library] could not list", folder || CARTS, e);
+          for (const [id, file] of this.files) if (!folder || id.startsWith(`${folder}/`)) found.set(id, file);
+          return;
+        }
+        for (const entry of entries) {
           if (entry.name.startsWith(".")) continue;
           const id = folder ? `${folder}/${entry.name}` : entry.name;
           if (entry.isFolder) {
@@ -213,10 +222,15 @@ export class Library {
       };
       await visit("");
 
-      const before = [...this.files.keys()].sort().join("\n");
-      const stale = [...found.values()].some((f) => !f.info);
+      const isSame =
+        found.size === this.files.size &&
+        [...found].every(([id, { mtime, size }]) => {
+          const known = this.files.get(id);
+          return known?.mtime === mtime && known.size === size;
+        });
+      if (isSame) return found.size;
       this.files = found;
-      if (stale || before !== [...found.keys()].sort().join("\n")) await this.saveIndex();
+      await this.saveIndex();
       this.changed();
       return found.size;
     });
@@ -230,6 +244,7 @@ export class Library {
     const waiting = [...this.files.values()].filter((f) => !f.info);
     if (!waiting.length) return;
     let done = 0;
+    let shown = Date.now();
     for (const file of waiting) {
       if (shouldStop()) break;
       if (this.files.get(file.id) !== file) continue;
@@ -238,7 +253,11 @@ export class Library {
       } catch (e) {
         file.info = { problem: e.message };
       }
-      if (++done % 25 === 0) this.changed();
+      done++;
+      if (Date.now() - shown > 1000) {
+        this.changed();
+        shown = Date.now();
+      }
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
     if (!done) return;
@@ -308,9 +327,7 @@ export class Library {
       if (old && sameBytes(old, bytes)) return "same";
     }
     await storage.writeBytes(cartPath(id), bytes);
-    const name = id.split("/").pop();
-    const parent = folderOf(id);
-    const entry = (await storage.list(parent ? cartPath(parent) : CARTS)).find((e) => e.name === name);
+    const entry = await storage.stat(cartPath(id));
     this.forgetCover(id);
     this.files.set(id, {
       id,

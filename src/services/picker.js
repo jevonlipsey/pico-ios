@@ -2,6 +2,7 @@ import { Filesystem } from "@capacitor/filesystem";
 import { Clipboard } from "@capacitor/clipboard";
 import { FilePicker } from "@capawesome/capacitor-file-picker";
 import { fromBase64 } from "../utils/bytes";
+import { storage } from "./storage";
 import { isIos, isNative, Pocket8, wasCancelled } from "./native";
 
 /** Browser File objects, from an input, a drop or a paste. */
@@ -28,7 +29,13 @@ function pickInBrowser(accept) {
 async function pickNative(pick) {
   try {
     const { files } = await pick();
-    return files.map((f) => ({ name: f.name, bytes: fromBase64(f.data) }));
+    const read = [];
+    for (const { name, path } of files) {
+      read.push({ name, bytes: await storage.readUri(path) });
+      // iOS made a copy for us that nobody else removes
+      if (isIos) await Filesystem.deleteFile({ path }).catch(() => {});
+    }
+    return read;
   } catch (e) {
     if (wasCancelled(e)) return [];
     throw e;
@@ -38,12 +45,12 @@ async function pickNative(pick) {
 export const picker = {
   /** @returns {Promise<{name: string, bytes: Uint8Array}[]>} */
   files: () =>
-    isNative ? pickNative(() => FilePicker.pickFiles({ readData: true })) : pickInBrowser(),
+    isNative ? pickNative(() => FilePicker.pickFiles()) : pickInBrowser(),
 
   photos: () =>
     isNative
       ? // without transcoding, because the cart is hidden in the exact pixels
-        pickNative(() => FilePicker.pickImages({ readData: true, skipTranscoding: true }))
+        pickNative(() => FilePicker.pickImages({ skipTranscoding: true }))
       : pickInBrowser("image/png"),
 
   /** What was copied: { files } for a cart picture, or { text }. */
@@ -72,7 +79,6 @@ export const picker = {
 
   /** A file that another app sent to Pocket8. */
   async opened(uri) {
-    const { data } = await Filesystem.readFile({ path: uri });
-    return [{ name: decodeURIComponent(uri.split("/").pop()), bytes: fromBase64(data) }];
+    return [{ name: decodeURIComponent(uri.split("/").pop()), bytes: await storage.readUri(uri) }];
   },
 };
