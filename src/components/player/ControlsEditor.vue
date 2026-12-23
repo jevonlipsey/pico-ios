@@ -1,0 +1,95 @@
+<template>
+  <div
+    ref="root"
+    class="absolute inset-0 z-40 touch-none select-none"
+    data-testid="controls-editor"
+    @pointermove="onMove"
+    @pointerup="dragging = null"
+    @pointercancel="dragging = null"
+  >
+    <div
+      v-for="name in Object.keys(places)"
+      :key="name"
+      class="absolute left-0 top-0 rounded-2xl border-2 border-dashed cursor-move"
+      :class="name === selected ? 'border-purple-400 bg-purple-500/20' : 'border-white/40 bg-white/5'"
+      :style="boxStyle(name)"
+      :data-edit="name"
+      @pointerdown.prevent="onDown($event, name)"
+    ></div>
+
+    <div
+      class="fixed left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top)+12px)] w-[min(92vw,360px)] rounded-2xl bg-neutral-900/95 border border-white/15 p-4 shadow-2xl"
+    >
+      <p class="text-sm text-white/70 text-center mb-3">Drag the controls where you want them</p>
+      <label class="flex items-center gap-3 mb-3">
+        <span class="text-xs text-white/50 w-20">{{ labelOf(selected) }}</span>
+        <input
+          type="range"
+          min="0.6"
+          max="1.6"
+          step="0.05"
+          class="flex-1 accent-purple-500 h-8"
+          aria-label="Size"
+          :value="moved[selected]?.scale ?? 1"
+          @input="change(selected, { scale: Number($event.target.value) })"
+        />
+      </label>
+      <div class="flex gap-2">
+        <button class="dialog-button flex-1" data-nav @click="$emit('reset')">Reset</button>
+        <button class="dialog-button-primary flex-1" data-nav data-nav-start @click="$emit('done')">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref } from "vue";
+import { useNavigation } from "../../composables/useNavigation";
+
+const props = defineProps({
+  // from TouchControls: pixels, and the area they are in
+  places: { type: Object, required: true },
+  size: { type: Object, required: true },
+  moved: { type: Object, required: true },
+});
+const emit = defineEmits(["change", "reset", "done"]);
+
+const LABELS = { dpad: "Directions", buttons: "O and X", menu: "Select", start: "Start" };
+const labelOf = (name) => {
+  const [control, player] = name.split(".").reverse();
+  return player ? `${LABELS[control]} ${player.toUpperCase()}` : LABELS[control];
+};
+const root = ref(null);
+const selected = ref("dpad");
+const dragging = ref(null);
+useNavigation(root, { onBack: () => emit("done") });
+
+const boxStyle = (name) => {
+  const { x, y, width, height } = props.places[name];
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    transform: `translate(${x - width / 2}px, ${y - height / 2}px)`,
+  };
+};
+
+const change = (name, values) =>
+  emit("change", { ...props.moved, [name]: { ...props.moved[name], ...values } });
+
+function onDown(e, name) {
+  selected.value = name;
+  const { x, y } = props.places[name];
+  dragging.value = { name, dx: x - e.clientX, dy: y - e.clientY };
+}
+
+function onMove(e) {
+  if (!dragging.value) return;
+  const { name, dx, dy } = dragging.value;
+  change(name, {
+    x: (e.clientX + dx) / props.size.width,
+    y: (e.clientY + dy) / props.size.height,
+  });
+}
+</script>

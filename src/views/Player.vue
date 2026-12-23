@@ -1,667 +1,347 @@
 <template>
-  <!-- main layout: flex column for portrait, overlay for landscape -->
   <div
-    class="relative h-screen w-screen overflow-hidden bg-black select-none flex flex-col landscape:flex-row landscape:items-stretch portrait:pt-[max(env(safe-area-inset-top),30px)] touch-none overscroll-none"
+    ref="root"
+    class="fixed inset-0 bg-black text-white overflow-hidden touch-none overscroll-none select-none flex flex-col items-center"
+    :class="rootClass"
   >
-    <!-- game zone -->
-    <div
-      class="game-zone flex-none w-full aspect-square relative flex items-center justify-center overflow-hidden landscape:flex-1 landscape:aspect-[4/3] landscape:h-full landscape:w-auto landscape:max-w-full pointer-events-none z-10"
-      :class="{ '!h-full !w-full !aspect-auto': fullscreen }"
-    >
+    <!-- the game. always a square, as large as fits -->
+    <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
+      <div ref="stage" class="absolute inset-0" data-testid="stage"></div>
+      <CrtScreen
+        v-if="settings.shader !== 'off' && isRunning"
+        :key="settings.shader"
+        :look="settings.shader"
+        :source="game.session.value?.canvas"
+        :on-draw="game.onDraw"
+      />
       <div
-        id="canvas-container"
-        ref="canvasContainer"
-        class="relative flex items-center justify-center p-1 w-full h-full aspect-square pointer-events-auto"
-        :class="{ '!p-0': fullscreen }"
-      >
-        <canvas
-          class="aspect-square w-full h-full object-contain image-pixelated rounded-sm shadow-2xl bg-black"
-          :class="{ 'shadow-black/50': isMenuOpen }"
-          style="will-change: transform"
-          id="canvas"
-          oncontextmenu="event.preventDefault()"
-          tabindex="-1"
-          width="128"
-          height="128"
-        ></canvas>
+        class="absolute inset-0"
+        @pointerdown="onGameTouch"
+        @pointermove="onGameTouch"
+        @pointerup="onGameTouch"
+        @pointercancel="onGameTouch"
+      ></div>
 
-        <!-- pause menu overlay -->
+      <Transition name="fade">
         <div
-          v-if="isMenuOpen"
-          class="absolute inset-0 bg-black/60 backdrop-blur-xl z-[60] flex items-center justify-center"
+          v-if="status === 'starting' || status === 'failed'"
+          class="absolute inset-0 bg-black flex flex-col items-center justify-center gap-5 p-8 text-center"
+          data-testid="loading"
         >
-          <!-- menu content -->
-          <div
-            class="flex flex-col gap-4 text-center p-8 landscape:p-4 landscape:gap-2 w-full max-w-xs max-h-screen overflow-y-auto"
-          >
-            <h2
-              class="text-[clamp(1.5rem,5vw,2.5rem)] font-bold text-white mb-4 landscape:mb-2 tracking-widest drop-shadow-md font-pico"
-            >
-              PAUSE
-            </h2>
-
-            <!-- dynamic menu buttons -->
-            <button
-              v-for="(btn, idx) in menuButtons"
-              :key="btn.label"
-              :id="'btn-' + idx"
-              @click="triggerMenuAction(btn.action)"
-              @touchend.prevent="triggerMenuAction(btn.action)"
-              class="px-8 py-3 landscape:py-1 landscape:px-4 landscape:text-sm rounded-xl font-medium tracking-wider transition-colors w-full backdrop-blur-md focus:ring-4 focus:ring-white/50 outline-none font-pico uppercase text-[clamp(0.8rem,4vw,1rem)]"
-              :class="[
-                focusIndex === idx
-                  ? 'bg-white text-black scale-105 shadow-lg'
-                  : 'bg-white/10 text-white hover:bg-white/20',
-                btn.action === 'exit' ? 'border border-red-500/30' : '',
-              ]"
-            >
-              {{ btn.label }}
-            </button>
-
-            <!-- hidden file picker -->
-            <input
-              type="file"
-              ref="filePicker"
-              class="hidden"
-              accept=".p8d,.txt,.p8"
-              @change="handleFileImport"
-            />
-          </div>
+          <img v-if="cover" :src="cover" alt="" class="h-2/5 pixelated rounded-md" :class="{ 'opacity-40': status === 'failed' }" />
+          <p v-if="status === 'failed'" class="text-sm text-white/70">{{ error }}</p>
+          <p v-else class="text-xs text-white/40 font-pico h-4">{{ downloading ? "Downloading" : "" }}</p>
         </div>
-      </div>
+      </Transition>
+      <p
+        v-if="isRunning && downloading"
+        class="absolute top-2 right-2 text-[10px] font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+      >
+        Downloading
+      </p>
+      <p
+        v-if="isRunning && (speed > 1 || fastHeld)"
+        class="absolute top-2 left-2 text-[10px] font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+      >
+        &gt;&gt;
+      </p>
     </div>
 
-    <!-- exit overlay -->
+    <!-- below the game, or on top of it in landscape -->
     <div
-      v-if="isExiting"
-      class="absolute inset-0 bg-black z-[100] transition-opacity duration-100 ease-out"
-    ></div>
-
-    <!-- controller zone -->
-    <div
-      v-if="!fullscreen"
-      class="controller-zone flex-1 relative w-full bg-black/90 backdrop-blur-xl landscape:absolute landscape:inset-0 landscape:bg-transparent landscape:backdrop-blur-none landscape:pointer-events-none z-20"
+      v-if="!settings.hideControls"
+      class="transition-opacity duration-300"
+:class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !isEditing }]"
     >
-      <VirtualController @menu="toggleMenu" />
+      <TouchControls
+        ref="controls"
+        :is-portrait="isPortrait"
+        :is-editing="isEditing"
+        :moved="moved"
+        :players="settings.touchPlayers"
+        @menu="openMenu"
+        @game-touch="onGameTouch"
+      />
+      <ControlsEditor
+        v-if="isEditing && controls?.places"
+        :places="controls.places"
+        :size="controls.size"
+        :moved="moved"
+        @change="moved = $event"
+        @reset="moved = {}"
+        @done="finishEditing"
+      />
     </div>
+    <button
+      v-else-if="!hasButtons"
+      aria-label="Menu"
+      class="absolute top-[max(env(safe-area-inset-top),8px)] right-[max(env(safe-area-inset-right),8px)] w-11 h-11 rounded-full bg-white/10 text-white/60"
+      @click="openMenu"
+    >
+      II
+    </button>
 
-    <!-- global toast usage -->
-    <!-- saves drawer -->
-    <SavesDrawer
-      :isOpen="isSavesDrawerOpen"
-      :cartName="activeCartName"
-      @close="isSavesDrawerOpen = false"
-      @load="handleStateLoad"
+    <PauseMenu
+      v-if="isMenuOpen"
+      :game-id="cart"
+      :speed="speed"
+      :has-others="store.all.length > 1"
+      :together="!hosting.isAvailable ? '' : !hosting.room.value ? 'off' : hosting.guests.value ? `${hosting.guests.value} joined` : 'on'"
+      @resume="closeMenu"
+      @save="save"
+      @load="load"
+      @restart="restart"
+      @exit="exit"
+      @speed="speed = $event"
+      @paste="paste"
+      @gif="shareGif"
+      @screenshot="shareScreenshot"
+      @edit-controls="editControls"
+      @together="togglePlayingTogether"
+      @switch="switchGame"
     />
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, watch, computed } from "vue";
-import { storeToRefs } from "pinia";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import CrtScreen from "../components/player/CrtScreen.vue";
+import ControlsEditor from "../components/player/ControlsEditor.vue";
+import PauseMenu from "../components/player/PauseMenu.vue";
+import TouchControls from "../components/player/TouchControls.vue";
+import { useDialogs } from "../composables/useDialogs";
+import { useHosting } from "../composables/useHosting";
+import { usePlayLayout } from "../composables/usePlayLayout";
+import { useToast } from "../composables/useToast";
+import { useGame } from "../engine/useGame";
+import { inputManager } from "../input/InputManager";
+import { library } from "../library/library";
+import { stemOf } from "../library/names";
+import { picker } from "../services/picker";
+import { share } from "../services/share";
+import { useLibraryStore } from "../stores/library";
+import { useSettingsStore } from "../stores/settings";
+import { countSession } from "../services/review";
 import { haptics } from "../utils/haptics";
-import { ImpactStyle } from "@capacitor/haptics";
-import { useRouter, useRoute } from "vue-router";
-import { Filesystem, Directory } from "@capacitor/filesystem";
-import { picoBridge } from "../services/PicoBridge";
-import VirtualController from "../components/VirtualController.vue";
-import SavesDrawer from "../components/SavesDrawer.vue";
-import { inputManager } from "../services/InputManager";
 
 const props = defineProps({
-  cartId: {
-    type: String,
-    required: true,
-  },
+  cart: { type: String, default: "" },
+  // save state to continue from
+  state: { type: String, default: "" },
 });
 
 const router = useRouter();
-const route = useRoute();
-const loading = ref(true);
-const isMenuOpen = ref(false);
-const isExiting = ref(false);
-const canvasRef = ref(null);
-const filePicker = ref(null);
-const focusIndex = ref(0);
-const isSavesDrawerOpen = ref(false);
-import { libraryManager } from "../services/LibraryManager";
-import { useToast } from "../composables/useToast";
-import { useLibraryStore } from "../stores/library";
-
-import { App } from "@capacitor/app";
-
+const store = useLibraryStore();
+const settings = useSettingsStore();
+const { choose } = useDialogs();
 const { showToast } = useToast();
-const { fullscreen } = storeToRefs(useLibraryStore());
 
-const activeCartName = ref(
-  props.cartId === "boot" ? "boot" : props.cartId.replace(".p8.png", ""),
-);
+const root = ref(null);
+const stage = ref(null);
+const controls = ref(null);
+const isMenuOpen = ref(false);
+const isEditing = ref(false);
+const cover = computed(() => library.coverOf(props.cart));
 
-onMounted(async () => {
-  // helper: verify binary injection
-  const base64ToUint8Array = (base64) => {
-    try {
-      const binaryString = window.atob(base64);
-      const len = binaryString.length;
-      console.log(
-        `[player] atob decoded len: ${len}. first byte charcode: ${binaryString.charCodeAt(
-          0,
-        )}`,
-      );
-
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-      console.log(
-        `[player] converted uint8array [0]: ${bytes[0]}, [1]: ${bytes[1]}`,
-      );
-      return bytes;
-    } catch (e) {
-      console.error("[player] base64toUint8array crash", e);
-      throw e;
-    }
-  };
-
-  // hard reload strategy
-  // if query param is missing, reload.
-  const targetQuery = route.query.cart;
-
-  if (!props.cartId || !targetQuery) {
-    console.warn("[player] missing cart id, returning to library");
-    router.push("/");
-    return;
-  }
-
-  if (window.Module && window.Module.ccall && window.p8_is_running) {
-    console.log("[player] engine running, forcing reload for new cart");
-    window.location.reload();
-    return;
-  }
-
-  try {
-    // ensure library service is ready
-    await libraryManager.init();
-
-    // fetch data (player responsibility)
-    let cartData = null;
-    let payload = {};
-    let effectiveCartName = props.cartId;
-    let stashedName = localStorage.getItem("pico_handoff_name");
-    const stashedData = localStorage.getItem("pico_handoff_payload");
-
-    console.log(
-      `[player] handoff check - id: ${
-        props.cartId
-      }, stashedname: ${stashedName}, stasheddatalen: ${
-        stashedData ? stashedData.length : "N/A"
-      }`,
-    );
-
-    if (stashedData) {
-      console.log(
-        `[player] raw stashed data (first 50): ${stashedData.substring(0, 50)}`,
-      );
-    }
-
-    // resolve main cart data & name
-    // case a: bbs cart (memory)
-    if (props.cartId === "bbs_cart" && window._bbs_cartdat) {
-      console.log("[player] bbs stash found!");
-      cartData = window._bbs_cartdat;
-      effectiveCartName = "bbs_cart.p8.png";
-    }
-    // case b: stashed fast-load (memory)
-    else if (
-      (props.cartId === "boot" || stashedName === props.cartId) &&
-      stashedData
-    ) {
-      console.log(`[player] memory handoff found for ${stashedName}`);
-      effectiveCartName = stashedName;
-      activeCartName.value = stashedName.replace(".p8.png", "");
-
-      // raw pipe
-      // just convert base64 -> uint8array directly
-      console.log(`[player] handoff load: ${stashedName}`);
-      cartData = base64ToUint8Array(stashedData);
-    }
-
-    // case c: disk load (filesystem / hybrid)
-    else {
-      // case d: check if this looks like a bbs cart id
-      // bbs carts have format: [a-z]+-\d+ (e.g., abc-0, xyz-123)
-      const cartNameWithoutExt = props.cartId.replace(".p8.png", "");
-      const isBBSCartId = /^[a-z]+-\d+$/i.test(cartNameWithoutExt);
-
-      if (isBBSCartId) {
-        console.log(
-          `[player] detected BBS cart id: ${cartNameWithoutExt}, fetching from lexaloffle...`,
-        );
-        try {
-          const result = await libraryManager.handleDeepLink(
-            cartNameWithoutExt,
-          );
-          effectiveCartName = result.filename;
-          activeCartName.value = result.filename.replace(".p8.png", "");
-          // re-read from disk after download
-          const rawData = await libraryManager.loadCartData(result.filename);
-          if (rawData) {
-            console.log(
-              `[player] bbs cart downloaded and loaded: ${result.filename}`,
-            );
-            cartData = base64ToUint8Array(rawData);
-          }
-        } catch (err) {
-          console.error(`[player] failed to fetch BBS cart: ${err.message}`);
-          throw new Error(`Failed to download BBS cartridge: ${err.message}`);
-        }
-      } else {
-        console.log(`[player] hybrid fetching ${props.cartId}...`);
-
-        // look up metadata to get source info
-        // if exists, reconstruct GameEntry obj
-        const meta = libraryManager.getMetadata(props.cartId);
-        let gameObj = props.cartId;
-
-        if (meta) {
-          // reconstruct enough for loadCartData to work
-          gameObj = {
-            filename: props.cartId,
-            sourceType: meta.sourceType || "internal",
-            sourceId: meta.sourceId,
-            relativePath: meta.relativePath,
-          };
-          // if missing in metadata (legacy), fallback is internal
-        } else {
-          // redundant check
-          const found = libraryManager.games.find(
-            (g) => g.filename === props.cartId,
-          );
-          if (found) gameObj = found;
-        }
-
-        let rawData = await libraryManager.loadCartData(gameObj);
-        if (rawData) {
-          console.log(`[player] hybrid load success: ${props.cartId}`);
-          cartData = base64ToUint8Array(rawData);
-        }
-      }
-    }
-
-    if (!cartData) {
-      throw new Error("No cart data found.");
-    }
-
-    // initialize payload
-    payload[effectiveCartName] = cartData;
-
-    // universal metadata check (run this for stashed carts too!)
-    // if props.cartid is 'boot', we rely on stashedname for metadata lookup
-    const metaKey = props.cartId === "boot" ? stashedName : props.cartId;
-    console.log(
-      `[player] inspecting metadata for: ${metaKey} (universal check)`,
-    );
-
-    const meta = libraryManager.metadata[metaKey];
-
-    if (meta && meta.subCarts && meta.subCarts.length > 0) {
-      console.log(
-        `[player] bundle detected for ${metaKey}! loading ${meta.subCarts.length} sub-carts...`,
-      );
-
-      for (const subFile of meta.subCarts) {
-        console.log(`   -> loading sub-cart: ${subFile}`);
-        const subBase64 = await libraryManager.loadCartData(subFile);
-
-        if (subBase64) {
-          payload[subFile] = base64ToUint8Array(subBase64);
-        } else {
-          console.warn(`   [warning] failed to load data for ${subFile}`);
-        }
-      }
-    } else {
-      console.log(
-        `[player] no sub-carts found for ${metaKey}. single cart boot.`,
-      );
-    }
-
-    // boot engine
-    console.log(
-      `[player] sending payload with ${Object.keys(payload).length} files.`,
-    );
-
-    console.log("[player] booting via slot insertion...");
-
-    // stagger boot
-    setTimeout(async () => {
-      const finalPayload = payload;
-
-      console.log("[player] booting via universal bundle mode.");
-
-      await picoBridge.boot(effectiveCartName, finalPayload);
-
-      hookPicoQuit();
-
-      setTimeout(() => {
-        loading.value = false;
-        if (route.query.state) {
-          console.log(
-            "[player] deep link: auto-loading state:",
-            route.query.state,
-          );
-          setTimeout(async () => {
-            await picoBridge.loadRAMState("Saves/" + route.query.state);
-            showToast("AUTO-LOADED");
-          }, 500); // grace period
-        }
-      }, 1500);
-    }, 50);
-  } catch (e) {
-    console.error("Failed to load cart:", e);
-    alert("Failed to load cartridge: " + e.message);
-    router.push("/");
-  }
-
-  startAutoSaveTimer();
+const game = useGame(stage, {
+  onFrame: () => inputManager.poll(),
+  onQuit: () => exit(),
+  onCrash: () => askAfterFailure(),
+  onNotice: showToast,
+  onProblem: showProblem,
 });
+const { status, error, downloading, isRunning, speed, fastHeld } = game;
 
-onUnmounted(async () => {
-  window.removeEventListener("keydown", handleGlobalKeydown);
-  stopAutoSaveTimer();
-  picoBridge.shutdown();
+const { isPortrait, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
 
-  if (inputCleanup.value) inputCleanup.value();
-  inputManager.setMode("UI");
+// ------------------------------------------------------- playing together
 
-  App.removeAllListeners("backButton");
-});
+const hosting = useHosting();
+game.onDraw(hosting.draw);
+const gameName = computed(() => library.find(props.cart)?.name || "PICO-8");
+watch([gameName, isMenuOpen], ([name, isPaused]) => hosting.room.value?.setInfo({ game: name, isPaused }));
 
-const isMuted = ref(false);
-
-const menuButtons = computed(() => [
-  { label: "resume", action: "resume" },
-  { label: "save state", action: "manualsave" },
-  { label: "load state", action: "managesaves" },
-  { label: "reset", action: "reset" },
-  { label: "exit", action: "exit" },
-]);
-
-let menuDebounce = false;
-const toggleMenu = async () => {
-  if (menuDebounce) return;
-  menuDebounce = true;
-  setTimeout(() => {
-    menuDebounce = false;
-  }, 100);
-
-  isMenuOpen.value = !isMenuOpen.value;
-  if (isMenuOpen.value) {
-    picoBridge.pause();
-    inputManager.setMode("UI");
-  } else {
-    picoBridge.resume();
-    inputManager.setMode("GAME");
-  }
-};
-
-const triggerMenuAction = (action) => {
-  console.log("[player] menu action triggered:", action);
-  haptics.impact(ImpactStyle.Light).catch(() => {});
-  if (action === "resume") toggleMenu();
-  if (action === "manualsave") triggerManualSave();
-  if (action === "managesaves") isSavesDrawerOpen.value = true;
-  if (action === "reset") resetGame();
-  if (action === "exit") exitGame();
-};
-
-let autoSaveInterval = null;
-
-const startAutoSaveTimer = () => {
-  autoSaveInterval = setInterval(() => {
-    if (!isMenuOpen.value) {
-      triggerAutoSave();
-    }
-  }, 600000);
-  console.log("[player] auto-save timer started (10m)");
-};
-
-const stopAutoSaveTimer = () => {
-  if (autoSaveInterval) {
-    clearInterval(autoSaveInterval);
-    autoSaveInterval = null;
-  }
-};
-
-const triggerAutoSave = async (silent = false) => {
-  if (!window.picoBridge || !window.pico8_engine_ready) return;
-
-  const autoName = `Saves/${activeCartName.value}_auto.state`;
-  console.log(`[player] triggering auto-save to: ${autoName}`);
-
-  const success = await window.picoBridge.captureFullRAMState(autoName);
-  if (success && !silent) {
-    showToast("Auto-Saved");
-  }
-};
-
-const handleStateLoad = async (filename) => {
-  if (filename) {
-    console.log("[player] loading state:", filename);
-    await picoBridge.loadRAMState("Saves/" + filename);
-    showToast("State Loaded");
-    isMenuOpen.value = false;
-    isSavesDrawerOpen.value = false;
-    picoBridge.resume();
-    inputManager.setMode("GAME");
-  }
-};
-
-const triggerManualSave = async () => {
-  // close menu immediately for better ux
-  isMenuOpen.value = false;
-  picoBridge.resume();
-
-  try {
-    const base = activeCartName.value;
-    const key = `pico_save_idx_${base}`;
-
-    // index from localStorage to avoid readdir
-    let nextIndex = parseInt(localStorage.getItem(key) || "0") + 1;
-
-    // save new index
-    localStorage.setItem(key, nextIndex.toString());
-
-    // pattern: cartname_manual_N.state
-    const saveName = `Saves/${base}_manual_${nextIndex}.state`;
-
-    showToast("Saving...");
-
-    const success = await window.picoBridge.captureFullRAMState(saveName);
-
-    if (success) {
-      showToast(`Saved Slot #${nextIndex}`);
-    } else {
-      showToast("Save Failed");
-    }
-  } catch (e) {
-    console.error("Manual save failed", e);
-    showToast("Save Error");
-  }
-};
-
-// # keyboard navigation
-const handleFileImport = async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-
-  // feedback
-  showToast("Importing...");
-
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const arrayBuffer = e.target.result;
-    const uint8Array = new Uint8Array(arrayBuffer);
-    const fileName = file.name;
-
-    if (fileName.endsWith(".state")) {
-      // # ram injection path
-      console.log("[player] detect .state file, triggering ram injection");
-      window.picoBridge.injectFullRAMState(uint8Array);
-      showToast("State Loaded");
-      // close menu to return to game
-      isMenuOpen.value = false;
-      picoBridge.resume();
-      inputManager.setMode("GAME");
-    } else {
-      // # standard cart import
-      await window.picoBridge.importSaveFile(fileName, uint8Array);
-    }
-  };
-  reader.readAsArrayBuffer(file);
-};
-
-function resetGame() {
-  console.log("[player] hard resetting...");
-  window.location.reload();
+async function togglePlayingTogether() {
+  if (hosting.room.value) return hosting.close();
+  await hosting.open(gameName.value);
+  hosting.room.value?.setInfo({ isPaused: isMenuOpen.value });
 }
 
-async function exitGame() {
-  // auto-save ram state
-  if (window.picoBridge && window.pico8_engine_ready) {
-    await triggerAutoSave(true); // silent
-  }
+// ------------------------------------------------------------------ input
 
-  // save data (async wait)
-  if (window.picoSave) {
-    console.log("[player] auto-saving before exit...");
-    const savePromise = window.picoSave();
-    const timeout = new Promise((resolve) => setTimeout(resolve, 1000));
-    await Promise.race([savePromise, timeout]);
-  }
-  await picoBridge.syncToNative();
+let removeLayer = null;
 
-  // kill switch
-  window.Pico8Kill = true;
-  isExiting.value = true;
-  picoBridge.shutdown();
-
-  // track completed game session for App Store review prompt
-  const playCount = parseInt(localStorage.getItem('pico_play_count') || '0') + 1;
-  localStorage.setItem('pico_play_count', playCount.toString());
-  localStorage.setItem('pico_returned_from_game', 'true');
-
-  // hard navigation to root (clears wasm memory)
-  setTimeout(() => {
-    // force a reload by stripping all query params and hash
-    const baseUrl = window.location.origin + window.location.pathname;
-    window.location.replace(baseUrl);
-  }, 100);
+function onKey(e) {
+  // only for carts that ask for a keyboard
+  if (game.session.value?.launch.devkit) game.session.value.key(e.type, e);
 }
 
-// enhanced shutdown hook
-function hookPicoQuit() {
-  if (window.Module) {
-    const originalQuit = window.Module.quit;
-    window.Module.quit = (status, toThrow) => {
-      console.log("[player] pico-8 quit detected (internal)");
-      try {
-        if (originalQuit) originalQuit(status, toThrow);
-      } catch (e) {}
-
-      picoBridge.shutdown();
-
-      // preserve query parameters so we reload the cart, not the lib
-      const targetUrl = window.location.href;
-      window.location.replace(targetUrl);
-    };
-  }
+function onGameTouch(e) {
+  const session = game.session.value;
+  if (!session || !isRunning.value) return;
+  session.unlockAudio();
+  const rect = stage.value.getBoundingClientRect();
+  const buttons = e.type === "pointerdown" || e.type === "pointermove" ? e.buttons & 3 : 0;
+  session.setMouse(
+    ((e.clientX - rect.left) / rect.width) * 128,
+    ((e.clientY - rect.top) / rect.height) * 128,
+    buttons,
+  );
 }
-
-// keyboard navigation
-function handleGlobalKeydown(e) {
-  if (e.key === "Escape") {
-    console.log("[player] input: escape");
-    toggleMenu();
-    return;
-  }
-
-  if (!isMenuOpen.value) return;
-  if (isSavesDrawerOpen.value) return;
-
-  console.log("[player] menu input:", e.key);
-
-  if (e.key === "ArrowUp") {
-    focusIndex.value =
-      (focusIndex.value - 1 + menuButtons.value.length) %
-      menuButtons.value.length;
-  } else if (e.key === "ArrowDown") {
-    focusIndex.value = (focusIndex.value + 1) % menuButtons.value.length;
-  } else if (
-    e.key === "Enter" ||
-    e.key === " " ||
-    e.key === "z" ||
-    e.key === "x" ||
-    e.key === "Z" ||
-    e.key === "X"
-  ) {
-    console.log("[player] triggering action from key:", e.key);
-    triggerMenuAction(menuButtons.value[focusIndex.value].action);
-  }
-}
-
-// attach listener
-const inputCleanup = ref(null);
+const unlock = () => game.session.value?.unlockAudio();
 
 onMounted(() => {
-  // Switch to GAME mode initially
-  inputManager.setMode("GAME");
-
-  inputCleanup.value = inputManager.addListener((event, data) => {
-    if (event === "menu") {
-      toggleMenu();
-      return;
-    }
-
-    // Only handle UI events if menu is open (UI Mode)
-    if (isMenuOpen.value && !isSavesDrawerOpen.value) {
-      if (event === "nav-up") {
-        focusIndex.value =
-          (focusIndex.value - 1 + menuButtons.value.length) %
-          menuButtons.value.length;
-      } else if (event === "nav-down") {
-        focusIndex.value = (focusIndex.value + 1) % menuButtons.value.length;
-      } else if (event === "confirm") {
-        triggerMenuAction(menuButtons.value[focusIndex.value].action);
-      } else if (event === "back") {
-        toggleMenu();
-      }
-    }
+  removeLayer = inputManager.addGameLayer({
+    onButtons: (masks) => game.session.value?.setButtons(masks),
+    onKey,
+    onEvent(event) {
+      if (event === "menu") openMenu();
+      if (event === "fast-on") fastHeld.value = true;
+      if (event === "fast-off") fastHeld.value = false;
+    },
   });
-
-  // android back button
-  App.addListener("backButton", (data) => {
-    console.log("[player] back button pressed. canGoBack:", data.canGoBack);
-    if (isMenuOpen.value) {
-      // close menu if open
-      toggleMenu();
-    } else {
-      // ehh
-      toggleMenu();
-    }
-  });
+  window.addEventListener("pointerdown", unlock, true);
+  window.addEventListener("keydown", unlock, true);
+  store.setQuiet(true);
 });
-</script>
 
-<style>
-.image-pixelated {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+onUnmounted(() => {
+  removeLayer?.();
+  window.removeEventListener("pointerdown", unlock, true);
+  window.removeEventListener("keydown", unlock, true);
+  store.setQuiet(false);
+});
+
+// ------------------------------------------------------------------- game
+
+async function start() {
+  if (!props.cart) return router.replace("/");
+  isMenuOpen.value = false;
+  isEditing.value = false;
+  await library.init();
+  await game.open(props.cart, { state: props.state || undefined });
+  if (status.value === "failed") askAfterFailure();
+}
+onMounted(start);
+watch(() => [props.cart, props.state], ([cart]) => cart && start());
+
+async function askAfterFailure() {
+  const action = await choose({
+    title: "This game does not work right now",
+    message: error.value,
+    options: [{ label: "Try again", value: "retry" }],
+  });
+  if (action === "retry") start();
+  else exit();
 }
 
-/* fix for cube aspect ratios to remove portrait padding */
-@media (min-aspect-ratio: 0.95) and (max-aspect-ratio: 1.05) {
-  .portrait\:pt-\[max\(env\(safe-area-inset-top\)\,30px\)\] {
-    padding-top: 0 !important;
+let isShowingProblem = false;
+async function showProblem(text) {
+  if (isShowingProblem) return;
+  isShowingProblem = true;
+  const action = await choose({
+    title: "The cart stopped with an error",
+    message: text,
+    options: [
+      { label: "Restart", value: "restart" },
+      { label: "Exit", value: "exit" },
+    ],
+  });
+  isShowingProblem = false;
+  if (action === "restart") restart();
+  if (action === "exit") exit();
+}
+let isLeaving = false;
+function exit() {
+  if (isLeaving) return;
+  isLeaving = true;
+  if (isRunning.value) countSession();
+  game.leave();
+  if (window.history.state?.back) router.back();
+  else router.replace("/");
+}
+
+// ------------------------------------------------------------------- menu
+
+function openMenu() {
+  if (!isRunning.value) {
+    if (status.value === "starting") exit();
+    return;
+  }
+  game.session.value.pause("menu");
+  isMenuOpen.value = true;
+}
+
+function closeMenu() {
+  isMenuOpen.value = false;
+  game.session.value?.resume("menu");
+}
+
+async function save() {
+  try {
+    const slot = await game.saveState();
+    haptics.success();
+    showToast(`Saved in slot ${slot}`);
+    closeMenu();
+  } catch (e) {
+    console.error("[player] saving failed", e);
+    haptics.error();
+    showToast("Saving failed. Is there enough space?");
   }
 }
-</style>
+
+async function load({ file }) {
+  try {
+    await game.loadState(file);
+    haptics.success();
+    closeMenu();
+  } catch (e) {
+    console.error("[player] loading failed", e);
+    haptics.error();
+    showToast(/newer version/.test(e.message) ? e.message : "This save could not be loaded");
+  }
+}
+
+async function restart() {
+  isMenuOpen.value = false;
+  await game.restart();
+  if (status.value === "failed") askAfterFailure();
+}
+
+function switchGame(where) {
+  const other =
+    where === "random" ? store.random(props.cart) : store.neighbour(props.cart, where === "next" ? 1 : -1);
+  if (!other) return;
+  game.leave();
+  // replace, so that leaving always goes back to the library
+  router.replace({ name: "player", query: { cart: other.id } });
+}
+
+async function paste() {
+  const { text } = await picker.clipboard().catch(() => ({}));
+  if (!text) return showToast("There is no text to paste");
+  closeMenu();
+  game.session.value.paste(text);
+}
+
+function shareGif() {
+  closeMenu();
+  game.session.value.saveGif();
+}
+
+async function shareScreenshot() {
+  await share
+    .dataUrl(`${stemOf(props.cart)}.png`, game.session.value.screenshot(8))
+    .catch(() => showToast("The picture could not be shared"));
+}
+
+function editControls() {
+  isMenuOpen.value = false;
+  isEditing.value = true;
+}
+function finishEditing() {
+  isEditing.value = false;
+  closeMenu();
+}
+</script>

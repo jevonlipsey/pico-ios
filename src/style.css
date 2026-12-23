@@ -36,6 +36,23 @@
   }
 }
 
+@layer components {
+  .dialog-button,
+  .dialog-button-primary,
+  .dialog-button-danger {
+    @apply px-5 py-2.5 rounded-xl font-bold text-sm transition-transform active:scale-95;
+  }
+  .dialog-button {
+    @apply bg-white/10 text-white;
+  }
+  .dialog-button-primary {
+    @apply bg-white text-black;
+  }
+  .dialog-button-danger {
+    @apply bg-red-500 text-white;
+  }
+}
+
 @layer utilities {
   .font-pico {
     font-family: "PICO-8", monospace;
@@ -141,25 +158,6 @@
     background-size: 200px 200px;
   }
 
-  .backdrop-blur-xl {
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-  }
-
-  .safe-pb {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .safe-pt {
-    padding-top: env(safe-area-inset-top);
-  }
-
-  /* smooth transitions */
-  .transition-fluid {
-    transition-property: all;
-    transition-timing-function: var(--ease-fluid);
-    transition-duration: 400ms;
-  }
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -170,16 +168,44 @@
   scrollbar-width: none;
 }
 
-/* animations */
-@keyframes wiggle {
-  0%,
-  100% {
-    transform: rotate(-1.5deg);
-  }
-  50% {
-    transform: rotate(1.5deg);
-  }
+/* what a gamepad or keyboard is on, see composables/useNavigation.js */
+[data-focused] {
+  outline: 3px solid #a855f7;
+  outline-offset: 3px;
+  z-index: 10;
 }
-.animate-wiggle {
-  animation: wiggle 0.3s ease-in-out infinite;
+:root[data-input="touch"] [data-focused],
+:root[data-input="mouse"] [data-focused] {
+  outline: none;
+}
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.12s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: transform 0.3s var(--ease-fluid), opacity 0.3s ease;
+}
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -150%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
