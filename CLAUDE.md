@@ -49,6 +49,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - `prepareLaunch` picks one of two modes. **Embedded**: the cart and everything it loads are handed over under their file names, like a web export. **BBS**: the engine asks for carts by id, and `createFetch` answers from the library first, then the network. Carts that `load("#id")` need the second.
 - `frame.js` calls a `host` object for everything that leaves the engine (requests, saves, pictures, messages). Keep knowledge of engine internals in `frame.js`.
 - Changes to `pico8.js` are marked `[pocket8]`. Replacing the engine means porting those, and it breaks every save state. Do not reformat the file, and `grep` it instead of reading it (135k lines).
+- The test cart (`cart/testCart.js`) is not in the library and is never saved. Its id `pocket8_test` is no file name on purpose.
 
 ### Input
 - Screens and dialogs add a layer, and only the topmost one gets events. What is held while the top changes is ignored until released, so one press never does two things.
@@ -92,4 +93,5 @@ Players are 0 to 7 in the code. `settings.touchPlayers`, `keyboardPlayer` and `g
 - The version is in `package.json` (shown in Settings) and in `project.pbxproj` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`). Android has its own in `build.gradle`.
 - Android: for 2.0 it was only tried briefly in an emulator (files, links, playing). The option to index folders outside the app was removed with its plugin.
 - Pictures of carts carry the data in their exact pixels: never let anything re-encode them.
+- The Ko-fi link in Settings only shows in the App Store of the US, others do not allow it (guideline 3.1.1). It must never unlock anything.
 - The repo's code is GPL; the PICO-8 engine is Lexaloffle's and is not.

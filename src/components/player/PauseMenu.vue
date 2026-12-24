@@ -38,6 +38,7 @@ const props = defineProps({
   gameId: { type: String, required: true },
   speed: { type: Number, required: true },
   hasOthers: Boolean,
+  canSave: Boolean,
   // playing with other devices: empty if that is not possible
   together: { type: String, default: "" },
 });
@@ -73,7 +74,7 @@ const items = computed(() => {
   }
   return [
     { label: "Resume", run: () => emit("resume") },
-    { label: "Save state", run: () => emit("save") },
+    props.canSave && { label: "Save state", run: () => emit("save") },
     saves.value.length && { label: "Load state", run: goTo("saves") },
     props.hasOthers && { label: "Next game", run: () => emit("switch", "next") },
     props.hasOthers && { label: "Random game", run: () => emit("switch", "random") },

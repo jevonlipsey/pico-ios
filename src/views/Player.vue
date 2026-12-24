@@ -86,7 +86,8 @@
       v-if="isMenuOpen"
       :game-id="cart"
       :speed="speed"
-      :has-others="store.all.length > 1"
+      :has-others="!isTest && store.all.length > 1"
+      :can-save="!isTest"
       :together="!hosting.isAvailable ? '' : !hosting.room.value ? 'off' : hosting.guests.value ? `${hosting.guests.value} joined` : 'on'"
       @resume="closeMenu"
       @save="save"
@@ -111,6 +112,7 @@ import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
 import PauseMenu from "../components/player/PauseMenu.vue";
 import TouchControls from "../components/player/TouchControls.vue";
+import { TEST_CART } from "../cart/testCart";
 import { useDialogs } from "../composables/useDialogs";
 import { useHosting } from "../composables/useHosting";
 import { usePlayLayout } from "../composables/usePlayLayout";
@@ -144,6 +146,7 @@ const stage = ref(null);
 const controls = ref(null);
 const isMenuOpen = ref(false);
 const isEditing = ref(false);
+const isTest = computed(() => props.cart === TEST_CART);
 const cover = computed(() => library.coverOf(props.cart));
 
 const game = useGame(stage, {
@@ -161,7 +164,7 @@ const { isPortrait, side, hasButtons, moved, rootClass, controlsClass } = usePla
 
 const hosting = useHosting();
 game.onDraw(hosting.draw);
-const gameName = computed(() => library.find(props.cart)?.name || "PICO-8");
+const gameName = computed(() => library.find(props.cart)?.name || (isTest.value ? "Test cart" : "PICO-8"));
 watch([gameName, isMenuOpen], ([name, isPaused]) => hosting.room.value?.setInfo({ game: name, isPaused }));
 
 async function togglePlayingTogether() {
@@ -267,7 +270,7 @@ async function showProblem(text) {
 function exit() {
   if (isLeaving) return;
   isLeaving = true;
-  if (isRunning.value) countSession();
+  if (isRunning.value && !isTest.value) countSession();
   game.leave();
   const { back } = window.history.state || {};
   if (back && !back.startsWith("/play")) router.back();

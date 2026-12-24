@@ -1,4 +1,5 @@
 import { useRouter } from "vue-router";
+import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
 import { linkTo } from "../services/deepLinks";
@@ -95,5 +96,7 @@ export function useGameActions() {
     }
   }
 
-  return { play, openMenu };
+  const playTestCart = () => play(TEST_CART, { state: "" });
+
+  return { play, playTestCart, openMenu };
 }

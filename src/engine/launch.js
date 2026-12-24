@@ -1,5 +1,6 @@
 import { bbs, isBbsId } from "../services/bbs";
 import { inspectCart, readCart } from "../cart/inspect";
+import { makeTestRom, TEST_CART } from "../cart/testCart";
 import { directParts } from "../library/parts";
 import { folderOf, stemOf } from "../library/names";
 
@@ -37,6 +38,10 @@ async function collect(library, main) {
  * because some of them check for that.
  */
 export async function prepareLaunch(library, id, { param } = {}) {
+  if (id === TEST_CART) {
+    // it reads the mouse, and loads nothing
+    return { id, param, devkit: true, fetch: async () => null, carts: [{ name: `${id}.p8`, rom: makeTestRom() }] };
+  }
   if (!library.files.has(id)) throw new Error("This cart is not in your library.");
   const carts = await collect(library, id);
   const main = carts.get(id);

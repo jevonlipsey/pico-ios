@@ -9,14 +9,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import ScreenHeader from "../components/ui/ScreenHeader.vue";
 import SettingsList from "../components/ui/SettingsList.vue";
 import { useDialogs } from "../composables/useDialogs";
+import { useGameActions } from "../composables/useGameActions";
 import { useGoBack } from "../composables/useGoBack";
 import { useNavigation } from "../composables/useNavigation";
-import { useTestCart } from "../composables/useTestCart";
 import { useToast } from "../composables/useToast";
 import { library } from "../library/library";
 import { nearby } from "../nearby/transport";
@@ -24,6 +24,7 @@ import { backup } from "../services/backup";
 import { isIos } from "../services/native";
 import { openReviewPage } from "../services/review";
 import { share } from "../services/share";
+import { maySupport, openSupportPage } from "../services/support";
 import { useLibraryStore } from "../stores/library";
 import { SHADERS, useSettingsStore } from "../stores/settings";
 import { useSyncStore } from "../stores/sync";
@@ -34,7 +35,7 @@ const settings = useSettingsStore();
 const store = useLibraryStore();
 const { alert, choose, confirm } = useDialogs();
 const { showToast } = useToast();
-const openTestCart = useTestCart();
+const { playTestCart } = useGameActions();
 
 const sync = useSyncStore();
 const syncAbout = computed(
@@ -43,6 +44,8 @@ const syncAbout = computed(
 
 const root = ref(null);
 const busy = ref(false);
+const canSupport = ref(false);
+onMounted(async () => (canSupport.value = await maySupport()));
 useNavigation(root, { onBack: useGoBack() });
 
 const toggle = (key, label, about) => ({
@@ -90,11 +93,21 @@ const groups = computed(() => [
         ? [{ label: "Sync with other devices", about: syncAbout.value, value: sync.status, run: openSync }]
         : []),
       { label: "Back up everything", about: "Carts and saves in one file, for iCloud Drive or another device", run: makeBackup },
-      { label: "Test cart", about: "Check buttons, sound and touch on this device", run: openTestCart },
+      { label: "Test cart", about: "Check buttons, sound and touch on this device", run: playTestCart },
     ],
   },
   ...(isIos
-    ? [{ title: "Pocket8", items: [{ label: "Review Pocket8", about: "Rate it on the App Store", run: openReviewPage }] }]
+    ? [
+        {
+          title: "Pocket8",
+          items: [
+            { label: "Review Pocket8", about: "Rate it on the App Store", run: openReviewPage },
+            ...(canSupport.value
+              ? [{ label: "Support on Ko-fi", about: "Buy the developer a coffee, if you like", run: openSupportPage }]
+              : []),
+          ],
+        },
+      ]
     : []),
   {
     title: "Danger zone",

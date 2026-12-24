@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from "vue";
 import { App } from "@capacitor/app";
+import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { states } from "../saves/states";
 import { useSettingsStore } from "../stores/settings";
@@ -83,7 +84,7 @@ export function useGame(stage, events) {
       status.value = "running";
       runningSince = Date.now();
       autosaved = !!options.state;
-      library.markPlayed(id).catch((e) => console.warn("[game] could not note play", e));
+      if (id !== TEST_CART) library.markPlayed(id).catch((e) => console.warn("[game] could not note play", e));
     } catch (e) {
       // closed, or another game was opened while this one started
       if (id !== gameId || (mine && session.value !== mine)) return;
@@ -130,7 +131,7 @@ export function useGame(stage, events) {
   }
 
   async function autosave() {
-    if (!isRunning.value) return;
+    if (!isRunning.value || id === TEST_CART) return;
     if (!autosaved && Date.now() - runningSince < WORTH_SAVING) return;
     autosaved = true;
     try {

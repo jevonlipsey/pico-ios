@@ -379,6 +379,27 @@ test("the test cart runs", async ({ page }) => {
   await expect(page).toHaveURL(/pocket8_test/);
   await page.waitForTimeout(500);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // it leaves nothing behind
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save state" })).toHaveCount(0);
+  // longer than what is worth an automatic save
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.waitForTimeout(16_000);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(page.getByText("No games yet")).toBeVisible();
+  const files = await page.evaluate(async () => {
+    const { storage } = await import("/src/services/storage.js");
+    return [...(await storage.list("Carts")), ...(await storage.list("Saves"))].filter((f) => !f.isFolder).map((f) => f.name);
+  });
+  expect(files).toEqual([]);
+
+  // again from the settings
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /Test cart/ }).click();
+  await isPlaying(page);
 });
 
 test("backup and restore", async ({ page }) => {

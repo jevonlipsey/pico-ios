@@ -40,7 +40,7 @@
             Add .p8.png carts from your files or photos, or play one from the BBS.
           </p>
           <button data-nav class="dialog-button-primary mt-3" @click="openImportMenu">Add games</button>
-          <button data-nav class="dialog-button" @click="addTestCart">Try the test cart</button>
+          <button data-nav class="dialog-button" @click="playTestCart">Try the test cart</button>
         </template>
       </div>
 
@@ -89,7 +89,6 @@ import { useImport } from "../composables/useImport";
 import { useNavigation } from "../composables/useNavigation";
 import { usePullToRefresh } from "../composables/usePullToRefresh";
 import { useToast } from "../composables/useToast";
-import { useTestCart } from "../composables/useTestCart";
 import { readFiles } from "../services/picker";
 import { maybeAskForReview } from "../services/review";
 import { useLibraryStore } from "../stores/library";
@@ -100,9 +99,8 @@ defineOptions({ name: "LibraryView" });
 const store = useLibraryStore();
 const sync = useSyncStore();
 const { showToast } = useToast();
-const { play, openMenu } = useGameActions();
+const { play, playTestCart, openMenu } = useGameActions();
 const { importFiles, openImportMenu } = useImport();
-const addTestCart = useTestCart();
 
 const root = ref(null);
 const pull = usePullToRefresh(root, refresh);
