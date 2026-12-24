@@ -9,6 +9,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // the app was started by a link or file. the web view is not there yet,
         // and asks for it with App.getLaunchUrl()
         open(connectionOptions.urlContexts)
+        if let item = connectionOptions.shortcutItem { open(item) }
+    }
+
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        performActionFor shortcutItem: UIApplicationShortcutItem,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        open(shortcutItem)
+        completionHandler(true)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -27,6 +37,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         task = application.beginBackgroundTask(withName: "Autosave", expirationHandler: end)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: end)
+    }
+
+    /// A game from the menu of the app's icon, see Pocket8Plugin.setShortcuts.
+    private func open(_ item: UIApplicationShortcutItem) {
+        guard let url = URL(string: item.type) else { return }
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
     }
 
     /// pocket8:// links, and carts opened from Files or shared by another app.

@@ -13,7 +13,7 @@ const LAUNCHED = "pico_launch_url";
 /** Opens games from links and files that other apps send. */
 export function useIncomingLinks() {
   const router = useRouter();
-  const { play } = useGameActions();
+  const { play, resume } = useGameActions();
   const { addFromBbs, importFiles } = useImport();
   const { showToast } = useToast();
   let last = { url: "", time: 0 };
@@ -36,7 +36,7 @@ export function useIncomingLinks() {
         id = library.find(link.cart)?.id;
         if (!id) showToast("This game is not in your library");
       }
-      if (id) await play(id);
+      if (id) await (link.resume ? resume(id) : play(id));
     } catch (e) {
       console.error("[links] could not open", url, e);
       showToast("This link could not be opened");

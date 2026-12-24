@@ -360,8 +360,11 @@ export class Library {
     return mains;
   }
 
-  /** Gets a BBS cart, from the device if it is already here. Returns its id. */
-  async addFromBbs(bbsId) {
+  /**
+   * Gets a BBS cart, from the device if it is already here. Returns its id.
+   * @param {{title: string, author: string}} [known] saves asking the BBS
+   */
+  async addFromBbs(bbsId, known) {
     await this.init();
     if (!isBbsId(bbsId)) throw new Error("That is not a valid cart id.");
     const wanted = bbsId.toLowerCase();
@@ -371,7 +374,7 @@ export class Library {
     const { id: exact, bytes } = await bbs.download(wanted);
     const id = `${exact}.p8.png`;
     if (await have(id)) return id;
-    const info = await bbs.info(exact).catch(() => null);
+    const info = known || (await bbs.info(exact).catch(() => null));
 
     return this.exclusive(async () => {
       await this.store(id, bytes, inspectCart(readCart(bytes)));

@@ -6,10 +6,11 @@ import { isCartFile } from "../library/names";
  *
  *   pocket8://play?id=celeste_classic_2-5    a BBS cart, downloaded if needed
  *   pocket8://play?cart=celeste.p8.png       a cart in the library
+ *   pocket8://play?cart=...&continue=1       the same, from where it was left
  *   pocket8://                               just opens the app
  *   file:///.../celeste.p8.png               opened from another app
  *
- * @returns {{bbsId: string} | {cart: string} | {file: string} | null}
+ * @returns {{bbsId: string} | {cart: string, resume?: true} | {file: string} | null}
  */
 export function parseLink(link) {
   let url;
@@ -26,7 +27,9 @@ export function parseLink(link) {
     const id = url.searchParams.get("id")?.trim().replace(/^#/, "").replace(/\.p8\.png$/, "");
     if (id) return isBbsId(id) ? { bbsId: id.toLowerCase() } : null;
     const cart = url.searchParams.get("cart");
-    if (cart && isCartFile(cart.split("/").pop()) && !cart.split("/").includes("..")) return { cart };
+    if (cart && isCartFile(cart.split("/").pop()) && !cart.split("/").includes("..")) {
+      return { cart, ...(url.searchParams.has("continue") && { resume: true }) };
+    }
     return null;
   }
   // a page of the BBS, pasted by the user
@@ -42,3 +45,6 @@ export const linkTo = (game) =>
   game.bbsId
     ? `pocket8://play?id=${encodeURIComponent(game.bbsId)}`
     : `pocket8://play?cart=${encodeURIComponent(game.id)}`;
+
+/** For the menu of the app's icon. */
+export const linkToContinue = (game) => `pocket8://play?cart=${encodeURIComponent(game.id)}&continue=1`;

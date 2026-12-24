@@ -31,6 +31,7 @@ import { useIncomingLinks } from "./composables/useIncomingLinks";
 import { useToast } from "./composables/useToast";
 import { inputManager } from "./input/InputManager";
 import { setUpAndroid } from "./services/android";
+import { setUpShortcuts } from "./services/shortcuts";
 import { useSettingsStore } from "./stores/settings";
 import { useSyncStore } from "./stores/sync";
 
@@ -56,6 +57,7 @@ window.addEventListener("pointerdown", onPointer, true);
 useIncomingLinks();
 useSyncStore().start();
 setUpAndroid(useDialogs().alert);
+setUpShortcuts();
 
 watch(useRouter().currentRoute, () => {
   // leaving a screen while typing would keep the keyboard open

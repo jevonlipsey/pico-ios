@@ -96,7 +96,14 @@ export function useGameActions() {
     }
   }
 
+  /** Goes on where a game was left, whatever the setting is. */
+  async function resume(id) {
+    const { name, query } = router.currentRoute.value;
+    if (name === "player" && query.cart === id) return;
+    return play(id, { state: await autosaveOf(id) });
+  }
+
   const playTestCart = () => play(TEST_CART, { state: "" });
 
-  return { play, playTestCart, openMenu };
+  return { play, resume, playTestCart, openMenu };
 }

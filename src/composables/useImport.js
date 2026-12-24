@@ -62,10 +62,10 @@ export function useImport() {
   }
 
   /** Downloads a cart if needed. Returns its id, or null after an error. */
-  async function addFromBbs(bbsId) {
+  async function addFromBbs(bbsId, known) {
     showToast("Getting cart...", { duration: 20000 });
     try {
-      const id = await library.addFromBbs(bbsId);
+      const id = await library.addFromBbs(bbsId, known);
       showToast(library.find(id).name);
       return id;
     } catch (e) {

@@ -9,6 +9,8 @@ it.each([
   ["pocket8://play?id=../../etc/passwd", null],
   ["pocket8://play?id=a%22);alert(1)", null],
   ["pocket8://play?cart=Jam/my%20game.p8.png", { cart: "Jam/my game.p8.png" }],
+  ["pocket8://play?cart=a.p8.png&continue=1", { cart: "a.p8.png", resume: true }],
+  ["pocket8://play?cart=../library.json&continue=1", null],
   ["pocket8://play?cart=../library.json", null],
   ["pocket8://play?cart=../x.p8.png", null],
   ["pocket8://", null],

@@ -45,6 +45,7 @@ export const useSettingsStore = defineStore("settings", () => {
   const muted = stored("pico_muted", false);
   const mixAudio = stored("pico_mix_audio", false);
   const autoResume = stored("pico_auto_resume", false);
+  const hideStarters = stored("pico_hide_starters", false);
   const shader = stored("pico_shader", "off", oneOf(SHADERS));
   const sortBy = stored("pico_sort", "lastPlayed", oneOf(["lastPlayed", "name", "newest", "oldest", "playCount"]));
   // who plays with what, 0 is player 1. gamepads count up from the first
@@ -77,6 +78,7 @@ export const useSettingsStore = defineStore("settings", () => {
     muted,
     mixAudio,
     autoResume,
+    hideStarters,
     shader,
     sortBy,
     touchPlayers,

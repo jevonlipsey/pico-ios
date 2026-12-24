@@ -49,6 +49,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - `prepareLaunch` picks one of two modes. **Embedded**: the cart and everything it loads are handed over under their file names, like a web export. **BBS**: the engine asks for carts by id, and `createFetch` answers from the library first, then the network. Carts that `load("#id")` need the second.
 - `frame.js` calls a `host` object for everything that leaves the engine (requests, saves, pictures, messages). Keep knowledge of engine internals in `frame.js`.
 - Changes to `pico8.js` are marked `[pocket8]`. Replacing the engine means porting those, and it breaks every save state. Do not reformat the file, and `grep` it instead of reading it (135k lines).
+- `library/starters.js` has the free games offered while a library is small. Only add carts whose BBS page says CC BY-NC-SA, name the author, and pin the revision.
 - The test cart (`cart/testCart.js`) is not in the library and is never saved. Its id `pocket8_test` is no file name on purpose.
 
 ### Input
@@ -78,7 +79,7 @@ The user picks a folder in iCloud Drive (or any other provider), which needs no 
 Players are 0 to 7 in the code. `settings.touchPlayers`, `keyboardPlayer` and `gamepadPlayer` say who uses what on this device. With other devices, only the host runs the game: guests get its picture (30 per second, about 1 to 3 KB) and send buttons, so every cart works. Sound is not sent. Two browser tabs can play together, which is how it is tested. `NearbySession.swift` also compiles on macOS, to try the real networking with two processes. It only reaches devices nearby: playing over the internet would need a server or Game Center.
 
 ### Links
-`pocket8://play?id=<bbs id>` and `pocket8://play?cart=<library id>`, and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them.
+`pocket8://play?id=<bbs id>` and `pocket8://play?cart=<library id>` (with `&continue=1` from its autosave, used by the menu of the app's icon), and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them.
 
 ## Cautions
 

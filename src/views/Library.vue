@@ -25,7 +25,13 @@
     >
       <LibraryHeader />
 
-      <div v-if="store.ready && !store.shown.length" class="flex flex-col items-center gap-3 py-20 text-center">
+      <StarterGames v-if="!store.all.length" />
+
+      <div
+        v-if="store.ready && !store.shown.length"
+        class="flex flex-col items-center gap-3 text-center"
+        :class="store.all.length || store.error ? 'py-20' : 'pb-10'"
+      >
         <template v-if="store.error">
           <p class="text-white/60">{{ store.error }}</p>
           <button data-nav class="dialog-button" @click="store.load">Try again</button>
@@ -35,9 +41,8 @@
           <button data-nav class="dialog-button" @click="clearFilters">Show all</button>
         </template>
         <template v-else>
-          <p class="text-white/60 font-medium">No games yet</p>
-          <p class="text-white/30 text-sm max-w-xs">
-            Add .p8.png carts from your files or photos, or play one from the BBS.
+          <p class="text-white/40 text-sm max-w-xs">
+            Or add .p8.png carts from your files or photos, or play one from the BBS.
           </p>
           <button data-nav class="dialog-button-primary mt-3" @click="openImportMenu">Add games</button>
           <button data-nav class="dialog-button" @click="playTestCart">Try the test cart</button>
@@ -68,6 +73,8 @@
           />
         </component>
       </section>
+
+      <StarterGames v-if="store.all.length" />
     </div>
 
     <div
@@ -84,6 +91,7 @@ import { computed, onActivated, onDeactivated, onMounted, ref, TransitionGroup }
 import { onBeforeRouteLeave } from "vue-router";
 import GameCard from "../components/library/GameCard.vue";
 import LibraryHeader from "../components/library/LibraryHeader.vue";
+import StarterGames from "../components/library/StarterGames.vue";
 import { useGameActions } from "../composables/useGameActions";
 import { useImport } from "../composables/useImport";
 import { useNavigation } from "../composables/useNavigation";

@@ -270,7 +270,7 @@ async function showProblem(text) {
 function exit() {
   if (isLeaving) return;
   isLeaving = true;
-  if (isRunning.value && !isTest.value) countSession();
+  if (isRunning.value && !isTest.value) countSession(game.playedFor());
   game.leave();
   const { back } = window.history.state || {};
   if (back && !back.startsWith("/play")) router.back();

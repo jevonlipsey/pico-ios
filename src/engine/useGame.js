@@ -112,6 +112,9 @@ export function useGame(stage, events) {
     id = null;
   }
 
+  /** Milliseconds since the game started. */
+  const playedFor = () => (isRunning.value ? Date.now() - runningSince : 0);
+
   const restart = () => open(id, { ...options, state: undefined });
 
   // ------------------------------------------------------------------ saves
@@ -185,6 +188,7 @@ export function useGame(stage, events) {
     close,
     leave,
     restart,
+    playedFor,
     saveState,
     loadState,
     /** Calls back with the canvas after every frame. */

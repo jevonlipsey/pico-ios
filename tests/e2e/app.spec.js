@@ -62,7 +62,7 @@ test("import, search, sort, rename, favorite, delete", async ({ page }) => {
   ]);
   const result = page.getByRole("dialog", { name: "Added 3 games, 1 failed" });
   await expect(result).toContainText("isn't a PICO-8 cart");
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.locator("[data-game]")).toHaveCount(3);
   await expect(card(page, "Alpha one").locator("img")).toBeVisible();
 
@@ -171,6 +171,7 @@ test("switching games and playing many in a row", async ({ page }) => {
 test("everything works with a gamepad", async ({ page }) => {
   await add(page, [file("a.p8.png", makeCart(COUNTER)), file("b.p8.png", makeCart(COUNTER))]);
   await expect(page.locator("[data-game]")).toHaveCount(2);
+  await page.getByRole("button", { name: "Hide these" }).click();
   await page.evaluate(() => {
     window.pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
     navigator.getGamepads = () => [window.pad];
@@ -402,6 +403,57 @@ test("the test cart runs", async ({ page }) => {
   await isPlaying(page);
 });
 
+test("starter games", async ({ page }) => {
+  const asked = [];
+  await page.route(/lexaloffle\.com|\/bbs\//, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      contentType: "image/png",
+      body: Buffer.from(makeCart(COUNTER)),
+    });
+  });
+  const starters = page.locator("[data-starter]");
+  await expect(starters).toHaveCount(9);
+  await page.getByRole("button", { name: "Crimson Night by Fictionity" }).click();
+  await isPlaying(page);
+  expect(asked).toEqual(["https://carts.lexaloffle.com/crimson_night-7.p8.png"]);
+  await page.goBack();
+
+  // the others stay until there is a small library
+  await expect(card(page, "Crimson Night")).toBeVisible();
+  await expect(starters).toHaveCount(8);
+  await page.getByRole("searchbox").fill("crimson");
+  await expect(starters).toHaveCount(0);
+  await page.getByRole("searchbox").fill("");
+  await page.getByRole("button", { name: "Hide these" }).click();
+  await expect(starters).toHaveCount(0);
+  await page.reload();
+  await expect(card(page, "Crimson Night")).toBeVisible();
+  await expect(starters).toHaveCount(0);
+});
+
+test("a starter game without internet", async ({ page }) => {
+  await page.route(/lexaloffle\.com|\/bbs\//, (route) => route.abort());
+  await page.getByRole("button", { name: "Slimeclimb by uppercasserole" }).click();
+  await expect(page.getByRole("status")).toHaveText("The cart could not be downloaded");
+  await expect(page.locator("[data-starter]")).toHaveCount(9);
+  page.errors.length = 0;
+});
+
+test("the icon menu continues a game", async ({ page }) => {
+  await startGame(page);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Resume" }).click();
+  // an automatic save, which needs some time to be worth it
+  await page.waitForTimeout(15_500);
+  await page.goBack();
+  await expect(card(page, "Counter")).toBeVisible();
+  await page.evaluate(() => window.openLink("pocket8://play?cart=counter.p8.png&continue=1"));
+  await isPlaying(page);
+  await expect(page).toHaveURL(/state=counter_auto\.state/);
+});
+
 test("backup and restore", async ({ page }) => {
   await startGame(page);
   await page.keyboard.press("Escape");
@@ -559,7 +611,10 @@ test("rolling a thumb over O and X, without the magnifier of iOS", async ({ page
       document.elementFromPoint(x, y).dispatchEvent(event);
       return event.defaultPrevented;
     }, [x, y]);
-  for (const point of [o, x, await at("dpad"), await at("menu"), [150, 150]]) expect(await isPrevented(point)).toBe(true);
+  for (const point of [o, x, await at("dpad"), await at("menu"), [150, 150]]) {
+    // the picture shown while loading may still fade
+    await expect.poll(() => isPrevented(point)).toBe(true);
+  }
 });
 
 test("screens scroll inside, and the library stays where it was", async ({ page }) => {

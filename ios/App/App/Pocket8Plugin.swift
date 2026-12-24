@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// What the web view cannot do itself: read the exact bytes of a copied
-/// picture, and use a folder outside the app to sync with other devices.
+/// picture, set the menu of the app's icon, and use a folder outside the app to sync with other devices.
 /// The JavaScript side is in src/services/picker.js and src/sync/folder.js.
 @objc(Pocket8Plugin)
 public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
@@ -12,6 +12,7 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Pocket8"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "clipboardImage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setShortcuts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folder", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickFolder", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "forgetFolder", returnType: CAPPluginReturnPromise),
@@ -39,6 +40,27 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             call.resolve(["data": data.base64EncodedString()])
+        }
+    }
+
+    // MARK: - Home screen
+
+    /// The menu of the app's icon. SceneDelegate opens the links.
+    @objc func setShortcuts(_ call: CAPPluginCall) {
+        let items = (call.getArray("items") ?? []).compactMap { item -> UIApplicationShortcutItem? in
+            guard let item = item as? [String: Any],
+                  let title = item["title"] as? String, let url = item["url"] as? String
+            else { return nil }
+            return UIApplicationShortcutItem(
+                type: url,
+                localizedTitle: title,
+                localizedSubtitle: "Continue",
+                icon: UIApplicationShortcutIcon(type: .play)
+            )
+        }
+        DispatchQueue.main.async {
+            UIApplication.shared.shortcutItems = items
+            call.resolve()
         }
     }
 
