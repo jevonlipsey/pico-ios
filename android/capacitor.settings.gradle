@@ -5,17 +5,11 @@ project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/
 include ':boengli-capacitor-fullscreen'
 project(':boengli-capacitor-fullscreen').projectDir = new File('../node_modules/@boengli/capacitor-fullscreen/android')
 
-include ':capacitor-action-sheet'
-project(':capacitor-action-sheet').projectDir = new File('../node_modules/@capacitor/action-sheet/android')
-
 include ':capacitor-app'
 project(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')
 
-include ':capacitor-browser'
-project(':capacitor-browser').projectDir = new File('../node_modules/@capacitor/browser/android')
-
-include ':capacitor-dialog'
-project(':capacitor-dialog').projectDir = new File('../node_modules/@capacitor/dialog/android')
+include ':capacitor-clipboard'
+project(':capacitor-clipboard').projectDir = new File('../node_modules/@capacitor/clipboard/android')
 
 include ':capacitor-filesystem'
 project(':capacitor-filesystem').projectDir = new File('../node_modules/@capacitor/filesystem/android')
@@ -28,6 +22,3 @@ project(':capacitor-share').projectDir = new File('../node_modules/@capacitor/sh
 
 include ':capawesome-capacitor-file-picker'
 project(':capawesome-capacitor-file-picker').projectDir = new File('../node_modules/@capawesome/capacitor-file-picker/android')
-
-include ':daniele-rolli-capacitor-scoped-storage'
-project(':daniele-rolli-capacitor-scoped-storage').projectDir = new File('../node_modules/@daniele-rolli/capacitor-scoped-storage/android')

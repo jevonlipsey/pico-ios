@@ -1,0 +1,109 @@
+import { useRouter } from "vue-router";
+import { TEST_CART } from "../cart/testCart";
+import { library } from "../library/library";
+import { stemOf } from "../library/names";
+import { linkTo } from "../services/deepLinks";
+import { share } from "../services/share";
+import { states } from "../saves/states";
+import { useSettingsStore } from "../stores/settings";
+import { haptics } from "../utils/haptics";
+import { useDialogs } from "./useDialogs";
+import { useToast } from "./useToast";
+
+/** What can be done with a game in the library. */
+export function useGameActions() {
+  const router = useRouter();
+  const settings = useSettingsStore();
+  const { choose, confirm, prompt } = useDialogs();
+  const { showToast } = useToast();
+
+  const autosaveOf = async (id) => (await states.of(id)).find((s) => s.isAuto)?.file;
+
+  async function play(id, { state } = {}) {
+    haptics.impact();
+    const { name, query } = router.currentRoute.value;
+    const isPlaying = name === "player";
+    // a link to the game that is running
+    if (isPlaying && query.cart === id && state === undefined) return;
+    const from = state ?? (settings.autoResume ? await autosaveOf(id) : undefined);
+    // never two games in the history, so leaving always goes back to the library
+    return router[isPlaying ? "replace" : "push"]({ name: "player", query: { cart: id, ...(from && { state: from }) } });
+  }
+
+  async function rename(game) {
+    const name = await prompt({
+      title: "Rename game",
+      message: "Leave it empty for the original name.",
+      value: game.name,
+    });
+    if (name === null) return;
+    await library.rename(game.id, name);
+    haptics.success();
+  }
+
+  async function remove(game) {
+    const parts = game.parts.length ? ` and its ${game.parts.length} other carts` : "";
+    const yes = await confirm({
+      title: `Delete ${game.name}?`,
+      message: `This deletes the cart${parts}. Your saves are kept.`,
+      action: "Delete",
+      danger: true,
+    });
+    if (!yes) return;
+    try {
+      await library.remove(game.id);
+      haptics.success();
+    } catch (e) {
+      console.error("[library] could not delete", game.id, e);
+      showToast("This game could not be deleted");
+    }
+  }
+
+  async function openMenu(game) {
+    haptics.impact("MEDIUM");
+    const autosave = await autosaveOf(game.id);
+    const action = await choose({
+      title: game.name,
+      message: [game.author && `by ${game.author}`, game.playCount && `Played ${game.playCount}x`]
+        .filter(Boolean)
+        .join("\n"),
+      image: game.cover,
+      options: [
+        { label: "Play", value: "play" },
+        autosave && { label: "Continue", value: "continue", hint: "from last time" },
+        { label: game.isFavorite ? "Remove from favorites" : "Add to favorites", value: "favorite" },
+        { label: "Rename", value: "rename" },
+        { label: "Share cart", value: "share" },
+        { label: "Copy link", value: "link", hint: "for shortcuts" },
+        { label: "Delete", value: "delete", danger: true },
+      ].filter(Boolean),
+    });
+    try {
+      // an empty state means from the beginning, whatever the setting is
+      if (action === "play") await play(game.id, { state: "" });
+      if (action === "continue") await play(game.id, { state: autosave });
+      if (action === "favorite") await library.toggleFavorite(game.id);
+      if (action === "rename") await rename(game);
+      if (action === "share") await share.bytes(`${stemOf(game.id)}.p8.png`, await library.readBytes(game.id));
+      if (action === "link") {
+        await share.text(linkTo(game));
+        showToast("Link copied");
+      }
+      if (action === "delete") await remove(game);
+    } catch (e) {
+      console.error("[library] action failed", action, e);
+      showToast("That did not work");
+    }
+  }
+
+  /** Goes on where a game was left, whatever the setting is. */
+  async function resume(id) {
+    const { name, query } = router.currentRoute.value;
+    if (name === "player" && query.cart === id) return;
+    return play(id, { state: await autosaveOf(id) });
+  }
+
+  const playTestCart = () => play(TEST_CART, { state: "" });
+
+  return { play, resume, playTestCart, openMenu };
+}

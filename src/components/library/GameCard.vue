@@ -1,0 +1,67 @@
+<template>
+  <button
+    data-nav
+    :data-game="game.id"
+    :aria-label="game.name"
+    class="game-card relative aspect-[4/5] rounded-2xl text-left bg-white/5 border border-white/10 shadow-lg"
+    v-on="press"
+  >
+    <span class="absolute inset-0 rounded-2xl overflow-hidden">
+      <img
+        v-if="game.cover && !isBroken"
+        :src="game.cover"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable="false"
+        class="w-full h-full object-cover opacity-90"
+        @error="isBroken = true"
+      />
+      <span v-else class="w-full h-full flex items-center justify-center text-pico-lg font-pico font-pico-center text-white/20">
+        {{ game.name.slice(0, 2) }}
+      </span>
+      <span
+        class="absolute bottom-0 inset-x-0 px-2.5 pb-2.5 pt-10 bg-gradient-to-t from-black/90 via-black/70 to-transparent text-white font-medium text-xs sm:text-sm leading-tight"
+      >
+        <span class="line-clamp-2 break-words">{{ game.name }}</span>
+      </span>
+    </span>
+    <span
+      v-if="game.isFavorite"
+      class="absolute -top-2 -right-2 rounded-full p-1.5 shadow-lg bg-pink-500 text-white"
+      aria-hidden="true"
+    >
+      <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+        <path
+          fill-rule="evenodd"
+          clip-rule="evenodd"
+          d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"
+        />
+      </svg>
+    </span>
+  </button>
+</template>
+
+<script setup>
+import { ref, watch } from "vue";
+import { useLongPress } from "../../composables/useLongPress";
+
+const props = defineProps({ game: { type: Object, required: true } });
+const emit = defineEmits(["play", "menu"]);
+
+const isBroken = ref(false);
+watch(() => props.game.cover, () => (isBroken.value = false));
+const press = useLongPress({ onTap: () => emit("play"), onHold: () => emit("menu") });
+</script>
+
+<style scoped>
+.game-card {
+  transition: transform 0.2s var(--ease-fluid);
+  scroll-margin: 110px 0 60px;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+.game-card:active {
+  transform: scale(0.96);
+}
+</style>

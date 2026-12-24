@@ -1,363 +1,186 @@
 <template>
-  <div
-    class="min-h-screen w-full bg-oled-dark text-white p-6 pt-16 overflow-y-auto no-scrollbar"
-  >
-    <!-- header -->
-    <div class="flex items-center gap-4 mb-8">
-      <button
-        @click="$router.back()"
-        class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center active:bg-white/20 transition-all"
-        :class="{ 'ring-2 ring-purple-500 bg-white/20': headerFocused }"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="h-6 w-6 text-white/80"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M15 19l-7-7 7-7"
-          />
-        </svg>
-      </button>
-      <h1
-        class="font-pico-crisp text-white drop-shadow-md text-[clamp(1.5rem,5vw,3rem)]"
-      >
-        Settings
-      </h1>
+  <main ref="root" class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y">
+    <div class="max-w-2xl mx-auto px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]">
+      <ScreenHeader title="Settings" />
+      <SettingsList :groups="groups" :disabled="busy" />
+      <p class="text-center text-[10px] font-mono uppercase tracking-widest text-white/30">Pocket8 v{{ version }}</p>
     </div>
-
-    <div class="space-y-8 max-w-2xl mx-auto">
-      <section>
-        <div class="space-y-3">
-          <div
-            v-for="(item, index) in settingsItems"
-            :key="item.id"
-            :ref="(el) => setItemRef(el, index)"
-            @click="item.action"
-            class="flex items-center justify-between p-4 bg-white/5 rounded-xl border border-white/5 active:bg-white/10 transition-all cursor-pointer select-none"
-            :class="{
-              '!bg-white/20 !border-white/40 ring-2 ring-white/50 scale-[1.02]':
-                focusedIndex === index,
-            }"
-          >
-            <div class="flex flex-col">
-              <span class="text-white font-medium">{{ item.label }}</span>
-              <span v-if="item.subtext" class="text-xs text-white/40 mt-1">{{
-                item.subtext
-              }}</span>
-            </div>
-
-            <!-- virtual joystick -->
-            <div
-              v-if="item.type === 'toggle'"
-              class="w-12 h-7 rounded-full transition-colors relative"
-              :class="item.value ? 'bg-purple-500' : 'bg-white/10'"
-            >
-              <div
-                class="absolute top-1 left-1 w-5 h-5 bg-white rounded-full transition-transform shadow-sm"
-                :class="item.value ? 'translate-x-5' : 'translate-x-0'"
-              ></div>
-            </div>
-
-            <div
-              v-else-if="item.type === 'link'"
-              class="flex items-center text-white/30"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Danger Zone -->
-      <section>
-        <h2
-          class="text-xs font-bold text-red-500 uppercase tracking-widest mb-3 ml-1"
-        >
-          Danger Zone
-        </h2>
-        <div class="space-y-3">
-          <div
-            v-for="(item, index) in dangerItems"
-            :key="item.id"
-            @click="item.action"
-            class="flex items-center justify-between p-4 bg-red-500/10 rounded-xl border border-red-500/20 active:bg-red-500/20 transition-all cursor-pointer select-none"
-          >
-            <div class="flex flex-col">
-              <span class="text-red-400 font-medium">{{ item.label }}</span>
-              <span v-if="item.subtext" class="text-xs text-red-300/50 mt-1">{{
-                item.subtext
-              }}</span>
-            </div>
-            <div class="flex items-center text-red-500/50">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- app info -->
-      <section class="pt-8 flex flex-col items-center opacity-30">
-        <p class="text-[10px] font-mono uppercase tracking-widest">
-          Pocket8 v1.6.2
-        </p>
-      </section>
-    </div>
-  </div>
+  </main>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { useLibraryStore } from "../stores/library";
-import { storeToRefs } from "pinia";
-import { haptics } from "../utils/haptics";
-import { ImpactStyle } from "@capacitor/haptics";
-// import { FilePicker } from "@capawesome/capacitor-file-picker";
-import { ScopedStorage } from "@daniele-rolli/capacitor-scoped-storage";
-import { Capacitor, registerPlugin } from "@capacitor/core";
-import { useFocusable } from "../composables/useFocusable";
-import { inputManager } from "../services/InputManager";
-
+import ScreenHeader from "../components/ui/ScreenHeader.vue";
+import SettingsList from "../components/ui/SettingsList.vue";
+import { useDialogs } from "../composables/useDialogs";
+import { useGameActions } from "../composables/useGameActions";
+import { useGoBack } from "../composables/useGoBack";
+import { useNavigation } from "../composables/useNavigation";
 import { useToast } from "../composables/useToast";
-import { Dialog } from "@capacitor/dialog";
+import { library } from "../library/library";
+import { nearby } from "../nearby/transport";
+import { backup } from "../services/backup";
+import { isIos } from "../services/native";
+import { openReviewPage } from "../services/review";
+import { share } from "../services/share";
+import { maySupport, openSupportPage } from "../services/support";
+import { useLibraryStore } from "../stores/library";
+import { SHADERS, useSettingsStore } from "../stores/settings";
+import { useSyncStore } from "../stores/sync";
 
-const Permission = registerPlugin("Permission");
-
+const version = __APP_VERSION__;
 const router = useRouter();
+const settings = useSettingsStore();
+const store = useLibraryStore();
+const { alert, choose, confirm } = useDialogs();
 const { showToast } = useToast();
-const libraryStore = useLibraryStore();
-const { swapButtons, useJoystick, hapticsEnabled, fullscreen, rootDir } =
-  storeToRefs(libraryStore);
-const {
-  toggleSwapButtons,
-  toggleJoystick,
-  toggleHaptics,
-  toggleFullscreen,
-  updateRootDirectory,
-} = libraryStore;
+const { playTestCart } = useGameActions();
 
-const isAndroid = computed(() => Capacitor.getPlatform() === "android");
+const sync = useSyncStore();
+const syncAbout = computed(
+  () => sync.problem || (sync.folder ? `Uses the folder ${sync.folder}` : "Share carts and saves through iCloud Drive"),
+);
 
-const settingsItems = computed(() => {
-  const items = [
-    {
-      id: "swap",
-      type: "toggle",
-      label: "Swap Action Buttons",
-      subtext: "Switch the O/X button positions",
-      value: swapButtons.value,
-      action: async () => {
-        haptics.impact(ImpactStyle.Light);
-        toggleSwapButtons();
-      },
-    },
-    {
-      id: "joystick",
-      type: "toggle",
-      label: "Virtual Joystick",
-      subtext: "Toggle between virtual joystick and D-pad",
-      value: useJoystick.value,
-      action: async () => {
-        haptics.impact(ImpactStyle.Light);
-        toggleJoystick();
-      },
-    },
-    {
-      id: "haptics",
-      type: "toggle",
-      label: "Haptic Feedback",
-      subtext: "Toggle vibrations on device and controllers",
-      value: hapticsEnabled.value,
-      action: async () => {
-        haptics.impact(ImpactStyle.Light);
-        toggleHaptics();
-      },
-    },
-    {
-      id: "fullscreen",
-      type: "toggle",
-      label: "Fullscreen",
-      subtext: "Hide on-screen controls",
-      value: fullscreen.value,
-      action: async () => {
-        haptics.impact(ImpactStyle.Light);
-        toggleFullscreen();
-      },
-    },
-  ];
+const root = ref(null);
+const busy = ref(false);
+const canSupport = ref(false);
+onMounted(async () => (canSupport.value = await maySupport()));
+useNavigation(root, { onBack: useGoBack() });
 
-  if (isAndroid.value) {
-    items.push({
-      id: "root-dir",
-      type: "link",
-      label: "Sync from Folder",
-      subtext: "Index games from an external folder",
-      action: pickAndroidDirectory,
-    });
-  }
-
-  items.push({
-    id: "rescan",
-    label: "Rescan Library",
-    subtext: "Refresh game list and cache",
-    type: "link",
-    action: handleRescan,
-  });
-
-  items.push({
-    id: "input",
-    label: "Input",
-    subtext: "Change keyboard controls",
-    type: "link",
-    action: goToKeymap,
-  });
-  return items;
+const toggle = (key, label, about) => ({
+  label,
+  about,
+  isOn: settings[key],
+  run: () => (settings[key] = !settings[key]),
 });
 
-const dangerItems = computed(() => {
-  const items = [];
+const groups = computed(() => [
+  {
+    title: "Controls",
+    items: [
+      toggle("useJoystick", "Virtual joystick", "A stick instead of a D-pad"),
+      toggle("swapButtons", "Swap O and X", "On screen and on gamepads"),
+      toggle("haptics", "Haptic feedback", "Feel the on-screen buttons"),
+      toggle("hideControls", "Hide on-screen controls", "For playing with a gamepad or keyboard"),
+      { label: "Keyboard", about: "Choose the keys", run: () => router.push("/settings/input") },
+    ],
+  },
+  {
+    title: "Playing together",
+    items: [
+      { label: "Players", about: "Who uses which gamepad, keyboard or touch controls", run: () => router.push("/settings/players") },
+      ...(nearby
+        ? [{ label: "Join a nearby game", about: "Play along on this device", run: () => router.push("/join") }]
+        : []),
+    ],
+  },
+  {
+    title: "Picture and sound",
+    items: [
+      { label: "Screen FX", about: "Look like an old screen", value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader], run: nextShader },
+      toggle("muted", "Mute games", "No sound at all"),
+      toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
+    ],
+  },
+  {
+    title: "Games",
+    items: [
+      toggle("autoResume", "Continue where I left off", "Load the autosave when a game starts"),
+      { label: "Saved games", about: "Load, share or delete save states", run: () => router.push("/settings/saves") },
+      { label: "Rescan library", about: "Look for carts added in the Files app", run: rescan },
+      ...(isIos
+        ? [{ label: "Sync with other devices", about: syncAbout.value, value: sync.status, run: openSync }]
+        : []),
+      { label: "Back up everything", about: "Carts and saves in one file, for iCloud Drive or another device", run: makeBackup },
+      { label: "Test cart", about: "Check buttons, sound and touch on this device", run: playTestCart },
+    ],
+  },
+  ...(isIos
+    ? [
+        {
+          title: "Pocket8",
+          items: [
+            { label: "Review Pocket8", about: "Rate it on the App Store", run: openReviewPage },
+            ...(canSupport.value
+              ? [{ label: "Support on Ko-fi", about: "Buy the developer a coffee, if you like", run: openSupportPage }]
+              : []),
+          ],
+        },
+      ]
+    : []),
+  {
+    title: "Danger zone",
+    danger: true,
+    items: [{ label: "Delete all games", about: "Deletes every cart. Saves are kept.", run: reset }],
+  },
+]);
 
-  if (isAndroid.value) {
-    items.push({
-      id: "reset-external",
-      label: "Reset External Links",
-      subtext: "Remove all synced folders and external games",
-      action: async () => {
-        if (confirm("Cleanup external links? Internal games will remain.")) {
-          await libraryStore.resetLibrary(false);
-          showToast("External Links Cleared");
-          haptics.success();
-        }
-      },
+function nextShader() {
+  settings.shader = SHADERS[(SHADERS.indexOf(settings.shader) + 1) % SHADERS.length];
+}
+
+async function rescan() {
+  const count = await store.rescan();
+  showToast(count === null ? "Your library could not be read" : `Found ${count} carts`);
+}
+
+async function openSync() {
+  if (!sync.folder) {
+    const yes = await confirm({
+      title: "Sync with other devices",
+      message:
+        "Make an empty folder in iCloud Drive and choose it here, on every device. " +
+        "Carts and saves are then kept the same everywhere, and deleting a game deletes it on all of them.",
+      action: "Choose folder",
     });
+    if (!yes || !(await sync.choose())) return;
+  } else {
+    const action = await choose({
+      title: `Syncing with ${sync.folder}`,
+      message: sync.problem,
+      options: [
+        { label: "Sync now", value: "run" },
+        { label: "Choose another folder", value: "choose" },
+        { label: "Stop syncing", value: "stop", hint: "keeps all files" },
+      ],
+    });
+    if (action === "stop") return sync.stop();
+    if (!action || (action === "choose" && !(await sync.choose()))) return;
   }
+  const result = await sync.run();
+  if (!result) return alert({ title: "Syncing did not work", message: sync.problem });
+  const { received, sent } = result;
+  showToast(sync.problem || (received.length + sent.length ? `${received.length} received, ${sent.length} sent` : "Everything is up to date"));
+}
 
-  items.push({
-    id: "factory-reset",
-    label: "Factory Reset Library",
-    subtext: "Delete ALL internal games, metadata, and clears external links",
-    action: async () => {
-      if (
-        confirm(
-          "DANGER: This will delete ALL internal cartridges and reset everything. Are you sure?",
-        )
-      ) {
-        if (confirm("Really sure? This cannot be undone.")) {
-          await libraryStore.resetLibrary(true);
-          showToast("Library Reset Complete");
-          haptics.success();
-          router.push("/");
-        }
-      }
-    },
-  });
-
-  return items;
-});
-
-const handleRescan = async () => {
-  if (confirm("Rescan library? This will refresh your game list.")) {
-    showToast("Scanning...");
-    await libraryStore.rescanLibrary();
-    haptics.success();
-    showToast("Library Updated");
-  }
-};
-
-async function pickAndroidDirectory() {
-  haptics.impact(ImpactStyle.Light).catch(() => {});
-
-  // guardrail hint
-  alert(
-    "Note: Android ensures privacy by restricting access to 'Downloads' and 'Android' folders.\n\nPlease select a dedicated folder (e.g., 'Downloads/Roms').",
-  );
-
+async function makeBackup() {
+  busy.value = true;
+  showToast("Packing...", { duration: 60000 });
   try {
-    const { folder } = await ScopedStorage.pickFolder();
-
-    if (folder) {
-      if (
-        confirm(
-          `Index games from '${folder.name}'? This will add references without copying files.`,
-        )
-      ) {
-        const success = await libraryStore.addExternalSource(folder);
-        if (success) {
-          haptics.success();
-          showToast("Indexing Started - Check Library");
-          // router.back() to show progress in lib
-          router.back();
-        } else {
-          showToast("Sync Failed. Try Again.");
-        }
-      }
-    }
+    await share.stream(`Pocket8 ${new Date().toISOString().slice(0, 10)}.zip`, async (write) => {
+      await backup.create(write);
+      showToast("Backup ready");
+    });
   } catch (e) {
-    console.warn("Pick folder failed", e);
-    // silent catch for user cancel, but show for others
-    if (!e.message.includes("canceled") && !e.message.includes("cancelled")) {
-      showToast("Access prevented: Try a different folder.");
-    }
+    console.error("[backup] failed", e);
+    showToast("The backup could not be made");
+  } finally {
+    busy.value = false;
   }
 }
 
-// focusable
-const { focusedIndex, setItemRef } = useFocusable({
-  items: settingsItems,
-  onSelect: (item) => item.action(),
-  onBack: () => router.back(),
-});
-
-// header focus
-const headerFocused = ref(false);
-
-const listenerCleanup = ref(null);
-
-onMounted(() => {
-  listenerCleanup.value = inputManager.addListener((action) => {
-    if (action === "back") {
-      router.back();
-    } else if (action === "menu") {
-      router.back();
-    }
+async function reset() {
+  const count = library.files.size;
+  const yes = await confirm({
+    title: "Delete all games?",
+    message: `This deletes ${count} carts, with their names and play counts${sync.folder ? ", also on the devices you sync with" : ""}. This cannot be undone.`,
+    action: "Delete all",
+    danger: true,
   });
-});
-
-onUnmounted(() => {
-  if (listenerCleanup.value) listenerCleanup.value();
-});
-
-async function goToKeymap() {
-  router.push({ name: "input" });
-};
+  if (!yes) return;
+  await library.reset();
+  showToast("All games deleted");
+  router.push("/");
+}
 </script>

@@ -5,30 +5,15 @@
   "ios": {
     "includePlugins": [
       "@boengli/capacitor-fullscreen",
-      "@capacitor/action-sheet",
       "@capacitor/app",
-      "@capacitor/dialog",
+      "@capacitor/clipboard",
       "@capacitor/filesystem",
       "@capacitor/haptics",
       "@capacitor/share",
       "@capawesome/capacitor-file-picker"
     ]
   },
-  "server": {
-    "allowNavigation": [
-      "corsproxy.io",
-      "lexaloffle.com",
-      "www.lexaloffle.com",
-      "api.allorigins.win"
-    ]
-  },
   "plugins": {
-    "CapacitorCookies": {
-      "enabled": true
-    },
-    "CapacitorHttp": {
-      "enabled": true
-    },
     "Console": {
       "visibility": "visible"
     }

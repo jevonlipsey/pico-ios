@@ -11,10 +11,17 @@
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
+		9A5CE0022F95AA9400C7BD13 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5CE0012F95AA9400C7BD13 /* SceneDelegate.swift */; };
+		9A5CE0042F95AA9400C7BD13 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5CE0032F95AA9400C7BD13 /* MainViewController.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
+		9A5CE0062F95AA9400C7BD13 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9A5CE0052F95AA9400C7BD13 /* PrivacyInfo.xcprivacy */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		945BA31D2F95AA9400C7BD13 /* ReviewPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA31B2F95AA9400C7BD13 /* ReviewPlugin.swift */; };
+		945BA3202F95AA9400C7BD13 /* Pocket8Plugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */; };
+		945BA3232F95AA9400C7BD13 /* NearbyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */; };
+		945BA3212F95AA9400C7BD13 /* NearbySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3222F95AA9400C7BD13 /* NearbySession.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,11 +29,18 @@
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* Pocket8.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pocket8.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		9A5CE0012F95AA9400C7BD13 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		9A5CE0032F95AA9400C7BD13 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		504EC30C1FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		504EC30E1FED79650016851F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9A5CE0052F95AA9400C7BD13 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		945BA31B2F95AA9400C7BD13 /* ReviewPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPlugin.swift; sourceTree = "<group>"; };
+		945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pocket8Plugin.swift; sourceTree = "<group>"; };
+		945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyPlugin.swift; sourceTree = "<group>"; };
+		945BA3222F95AA9400C7BD13 /* NearbySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbySession.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -62,10 +76,17 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				945BA31B2F95AA9400C7BD13 /* ReviewPlugin.swift */,
+				945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */,
+				945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */,
+				945BA3222F95AA9400C7BD13 /* NearbySession.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				9A5CE0012F95AA9400C7BD13 /* SceneDelegate.swift */,
+				9A5CE0032F95AA9400C7BD13 /* MainViewController.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
+				9A5CE0052F95AA9400C7BD13 /* PrivacyInfo.xcprivacy */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -143,6 +164,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
+				9A5CE0062F95AA9400C7BD13 /* PrivacyInfo.xcprivacy in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
@@ -157,6 +179,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				9A5CE0022F95AA9400C7BD13 /* SceneDelegate.swift in Sources */,
+				9A5CE0042F95AA9400C7BD13 /* MainViewController.swift in Sources */,
+				945BA31D2F95AA9400C7BD13 /* ReviewPlugin.swift in Sources */,
+				945BA3202F95AA9400C7BD13 /* Pocket8Plugin.swift in Sources */,
+				945BA3232F95AA9400C7BD13 /* NearbyPlugin.swift in Sources */,
+				945BA3212F95AA9400C7BD13 /* NearbySession.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -308,7 +336,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 16;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pocket8;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
@@ -317,7 +345,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.2;
+				MARKETING_VERSION = 2.0.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.jevon.pocket8;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -334,7 +362,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CLANG_USE_OPTIMIZATION_PROFILE = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 16;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pocket8;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
@@ -343,7 +371,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.2;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jevon.pocket8;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

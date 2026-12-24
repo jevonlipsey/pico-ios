@@ -1,0 +1,120 @@
+import { backup } from "../services/backup";
+import { parseLink } from "../services/deepLinks";
+import { isNative } from "../services/native";
+import { picker } from "../services/picker";
+import { library } from "../library/library";
+import { useLibraryStore } from "../stores/library";
+import { haptics } from "../utils/haptics";
+import { useDialogs } from "./useDialogs";
+import { useToast } from "./useToast";
+
+const BBS_URL =
+  // the last part tells the BBS to show "Play in Pocket8" buttons
+  "https://www.lexaloffle.com/bbs/?cat=7#sub=2&mode=carts&orderby=featured&ios_player=pocket8";
+
+export const openBbs = () => window.open(BBS_URL, "_system");
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** All the ways to get carts into the library, and telling how it went. */
+export function useImport() {
+  const store = useLibraryStore();
+  const { alert, choose, confirm } = useDialogs();
+  const { showToast } = useToast();
+
+  /** Returns the ids of the games in these files. */
+  async function importFiles(files) {
+    if (!files.length) return [];
+    if (files.length === 1 && backup.isBackup(files[0].bytes)) return restore(files[0].bytes);
+
+    const { added, known, errors } = await store.add(files);
+    const nameOf = (id) => library.find(id)?.name;
+    if (errors.length) {
+      haptics.error();
+      const shown = errors.slice(0, 6).map((e) => `${e.name}\n${e.message}`);
+      if (errors.length > 6) shown.push(`and ${errors.length - 6} more`);
+      await alert({
+        title: added.length
+          ? `Added ${plural(added.length, "game")}, ${errors.length} failed`
+          : "Nothing was added",
+        message: shown.join("\n\n"),
+      });
+    } else if (added.length) {
+      haptics.success();
+      showToast(added.length === 1 ? `Added ${nameOf(added[0])}` : `Added ${plural(added.length, "game")}`);
+    } else if (known.length) {
+      showToast(known.length === 1 ? `You already have ${nameOf(known[0])}` : "You already have these games");
+    }
+    return [...added, ...known];
+  }
+
+  async function restore(bytes) {
+    const yes = await confirm({
+      title: "Restore this backup?",
+      message: "Its carts and saves are added to your library. Newer saves are kept.",
+      action: "Restore",
+    });
+    if (!yes) return [];
+    const { carts, saves } = await backup.restore(bytes);
+    store.rescan();
+    showToast(`Restored ${plural(carts, "cart")} and ${plural(saves, "save")}`);
+    return [];
+  }
+
+  /** Downloads a cart if needed. Returns its id, or null after an error. */
+  async function addFromBbs(bbsId, known) {
+    showToast("Getting cart...", { duration: 20000 });
+    try {
+      const id = await library.addFromBbs(bbsId, known);
+      showToast(library.find(id).name);
+      return id;
+    } catch (e) {
+      console.error("[import] download failed", bbsId, e);
+      haptics.error();
+      showToast(/no such cart|404/.test(e.message) ? "This cart does not exist" : "The cart could not be downloaded");
+      return null;
+    }
+  }
+
+  async function paste() {
+    let found = {};
+    try {
+      found = await picker.clipboard();
+    } catch (e) {
+      console.warn("[import] clipboard", e);
+    }
+    if (found.files) return importFiles(found.files);
+    const text = found.text?.trim() || "";
+    const link = parseLink(text);
+    if (link?.bbsId) return addFromBbs(link.bbsId);
+    // "#snekburd", the way PICO-8 players write it
+    if (/^#[a-z0-9_]+(-\d+)?$/i.test(text)) return addFromBbs(text.slice(1));
+    if (text.startsWith("pico-8 cartridge")) {
+      return importFiles([{ name: "pasted.p8", bytes: new TextEncoder().encode(text) }]);
+    }
+    showToast("Copy a cart picture or a BBS link first");
+  }
+
+  async function openImportMenu() {
+    const action = await choose({
+      title: "Add games",
+      options: [
+        { label: "From files", value: "files", hint: ".p8.png, .p8, .zip" },
+        isNative && { label: "From photos", value: "photos" },
+        { label: "Paste", value: "paste", hint: "cart or BBS link" },
+        { label: "Browse the BBS", value: "bbs" },
+      ].filter(Boolean),
+    });
+    try {
+      if (action === "files") await importFiles(await picker.files());
+      if (action === "photos") await importFiles(await picker.photos());
+      if (action === "paste") await paste();
+      if (action === "bbs") openBbs();
+    } catch (e) {
+      console.error("[import] failed", e);
+      showToast("These files could not be read");
+    }
+  }
+
+  return { importFiles, addFromBbs, openImportMenu };
+}

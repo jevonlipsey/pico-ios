@@ -14,14 +14,12 @@ export default {
           "sans-serif",
         ],
       },
-      colors: {
-        "glass-light": "rgba(255, 255, 255, 0.1)",
-        "glass-dark": "rgba(0, 0, 0, 0.3)",
-      },
-      backdropBlur: {
-        xs: "2px",
-        xl: "20px",
-        "2xl": "40px",
+      // see .font-pico in style.css
+      fontSize: {
+        "pico-sm": ["12px", "16px"],
+        pico: ["18px", "24px"],
+        "pico-lg": ["24px", "32px"],
+        "pico-xl": ["36px", "48px"],
       },
     },
   },

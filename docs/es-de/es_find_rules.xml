@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<ruleList>
+    <emulator name="POCKET8">
+        <rule type="androidpackage">
+            <entry>com.jevon.pocket8/.MainActivity</entry>
+        </rule>
+    </emulator>
+</ruleList>

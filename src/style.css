@@ -5,10 +5,6 @@
 @layer base {
   :root {
     --color-oled-black: #000000;
-    --color-surface: rgba(28, 28, 30, 0.6);
-    --color-primary: #8e2de2;
-    --color-text-primary: #ffffff;
-    --color-text-secondary: rgba(255, 255, 255, 0.6);
 
     --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
     --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -17,8 +13,7 @@
   body {
     @apply bg-[var(--color-oled-black)] text-white select-none;
     background-color: #000000;
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-      sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
     overscroll-behavior-y: none;
@@ -36,20 +31,51 @@
   }
 }
 
+@layer components {
+  /* things on a screen, buttons, and what lies on top of everything */
+  .glass {
+    @apply bg-white/5 border border-white/10;
+  }
+  .glass-button {
+    @apply bg-white/10 border border-white/10 transition-colors active:bg-white/20;
+  }
+  .glass-panel {
+    @apply bg-neutral-900/80 border border-white/10 shadow-2xl backdrop-blur-xl;
+  }
+  .dialog-button,
+  .dialog-button-primary,
+  .dialog-button-danger {
+    @apply px-5 py-2.5 rounded-xl font-bold text-sm transition-transform active:scale-95;
+  }
+  .dialog-button {
+    @apply bg-white/10 text-white;
+  }
+  .dialog-button-primary {
+    @apply bg-white text-black;
+  }
+  .dialog-button-danger {
+    @apply bg-red-500 text-white;
+  }
+}
+
 @layer utilities {
+  /*
+   * Pixel text. Six font units are one em, so only sizes that can be divided by
+   * 6 are sharp: text-pico-sm (12), text-pico (18), text-pico-lg (24) and
+   * text-pico-xl (36). Letter spacing would break the grid too, and every letter
+   * already has an empty column on its right. font-pico-center makes up for it.
+   */
   .font-pico {
     font-family: "PICO-8", monospace;
-    text-transform: uppercase;
-  }
-
-  /* headers */
-  .font-pico-crisp {
-    font-family: "PICO-8", monospace;
+    font-weight: normal;
+    font-synthesis: none;
+    letter-spacing: 0;
     text-transform: uppercase;
     -webkit-font-smoothing: none;
-    -moz-osx-font-smoothing: grayscale;
-    font-smooth: never;
-    letter-spacing: 0.05em;
+  }
+  .font-pico-center {
+    text-align: center;
+    text-indent: calc(1em / 6);
   }
 
   /* image rendering */
@@ -60,105 +86,15 @@
     image-rendering: crisp-edges;
   }
 
-  /* library gradient */
-  .bg-pico-gradient {
-    background: linear-gradient(180deg, #1a0a2e 0%, #0d0015 40%, #000000 100%);
-    position: relative;
-    z-index: 0;
-  }
-
-  /* halftone pattern overlay */
-  .bg-pico-gradient::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-
-    background-image: radial-gradient(
-      circle,
-      rgba(255, 0, 77, 0.15) 2px,
-      transparent 2.5px
-    );
-    background-size: 12px 12px;
-
-    -webkit-mask-image: radial-gradient(
-      ellipse 100% 80% at 50% 0%,
-      black 0%,
-      transparent 70%
-    );
-    mask-image: radial-gradient(
-      ellipse 100% 80% at 50% 0%,
-      black 0%,
-      transparent 70%
-    );
-
-    pointer-events: none;
-  }
-
-  /* top left glow */
-  .bg-pico-gradient::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    background: radial-gradient(
-        circle at 0% 0%,
-        rgba(142, 45, 226, 0.15),
-        transparent 40%
-      ),
-      radial-gradient(circle at 100% 0%, rgba(255, 0, 77, 0.1), transparent 40%);
-    pointer-events: none;
-    mix-blend-mode: screen;
-  }
-
-  /* OLED background w noise*/
-  .bg-oled-dark {
-    background: #000000;
-    position: relative;
-  }
-
-  /* subtle corner glow */
-  .bg-oled-dark::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      ellipse 40% 30% at 100% 100%,
-      rgba(90, 26, 74, 0.08) 0%,
-      transparent 80%
-    );
-  }
-
-  /* noise */
-  .bg-oled-dark::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.04;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 200px 200px;
-  }
-
-  .backdrop-blur-xl {
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-  }
-
-  .safe-pb {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .safe-pt {
-    padding-top: env(safe-area-inset-top);
-  }
-
-  /* smooth transitions */
-  .transition-fluid {
-    transition-property: all;
-    transition-timing-function: var(--ease-fluid);
-    transition-duration: 400ms;
+  /*
+   * Background of whole screens. Those are `fixed` and scroll inside, so no
+   * `position` here. Only pictures, nothing to blend or mask while scrolling.
+   */
+  .bg-screen {
+    background:
+      url("./assets/halftone.png") top left / 16px auto repeat-x,
+      linear-gradient(180deg, #1a0a2e 0%, #0d0015 40%, #000000 100%);
+    image-rendering: pixelated;
   }
 }
 
@@ -170,16 +106,44 @@
   scrollbar-width: none;
 }
 
-/* animations */
-@keyframes wiggle {
-  0%,
-  100% {
-    transform: rotate(-1.5deg);
-  }
-  50% {
-    transform: rotate(1.5deg);
-  }
+/* what a gamepad or keyboard is on, see composables/useNavigation.js */
+[data-focused] {
+  outline: 3px solid #a855f7;
+  outline-offset: 3px;
+  z-index: 10;
 }
-.animate-wiggle {
-  animation: wiggle 0.3s ease-in-out infinite;
+:root[data-input="touch"] [data-focused],
+:root[data-input="mouse"] [data-focused] {
+  outline: none;
+}
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.12s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: transform 0.3s var(--ease-fluid), opacity 0.3s ease;
+}
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -150%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

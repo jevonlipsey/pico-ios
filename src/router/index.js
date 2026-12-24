@@ -1,41 +1,27 @@
 import { createRouter, createWebHashHistory } from "vue-router";
+import Input from "../views/Input.vue";
+import Join from "../views/Join.vue";
 import Library from "../views/Library.vue";
 import Player from "../views/Player.vue";
-import Settings from "../views/Settings.vue";
+import Players from "../views/Players.vue";
 import SavesManager from "../views/SavesManager.vue";
-import Input from "../views/Input.vue";
+import Settings from "../views/Settings.vue";
 
-const router = createRouter({
+export default createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
-    {
-      path: "/",
-      name: "library",
-      component: Library,
-    },
-
+    { path: "/", name: "library", component: Library },
     {
       path: "/play",
       name: "player",
       component: Player,
-      props: (route) => ({ cartId: route.query.cart }),
+      props: ({ query }) => ({ cart: query.cart, state: query.state }),
     },
-    {
-      path: "/settings",
-      name: "settings",
-      component: Settings,
-    },
-    {
-      path: "/settings/saves",
-      name: "saves",
-      component: SavesManager,
-    },
-    {
-      path: "/settings/input",
-      name: "input",
-      component: Input,
-    },
+    { path: "/settings", name: "settings", component: Settings },
+    { path: "/settings/saves", name: "saves", component: SavesManager },
+    { path: "/settings/input", name: "input", component: Input },
+    { path: "/settings/players", name: "players", component: Players },
+    { path: "/join", name: "join", component: Join },
+    { path: "/:other(.*)*", redirect: "/" },
   ],
 });
-
-export default router;

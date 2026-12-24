@@ -1,25 +1,12 @@
-import { ref } from "vue";
+import { readonly, ref } from "vue";
 
-const isVisible = ref(false);
 const message = ref("");
-const type = ref("success"); // 'success', 'error', 'info'
+let timer = null;
 
-export function useToast() {
-  const showToast = (msg, msgType = "success") => {
-    message.value = msg;
-    type.value = msgType;
-    isVisible.value = true;
+const showToast = (text, { duration = 2200 } = {}) => {
+  clearTimeout(timer);
+  message.value = text;
+  timer = setTimeout(() => (message.value = ""), duration);
+};
 
-    // auto-hide after 2s
-    setTimeout(() => {
-      isVisible.value = false;
-    }, 2000);
-  };
-
-  return {
-    isVisible,
-    message,
-    type,
-    showToast,
-  };
-}
+export const useToast = () => ({ message: readonly(message), showToast });
