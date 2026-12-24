@@ -17,6 +17,15 @@
       "tintColor": "#8e2de2",
       "versions": [
         {
+          "version": "2.0.0",
+          "buildVersion": "16",
+          "date": "2026-12-23",
+          "localizedDescription": "v2.0: Rebuilt around the PICO-8 engine.\n\n• Nine free games to start with\n• Multicart games work\n• Move and resize every touch button\n• Menus work with a controller, up to 8 players\n• Fast forward, CRT screen effects, GIF sharing\n• Safer save states, and backups in one file\n• New: play with iPhones and iPads nearby, sync through iCloud Drive",
+          "downloadURL": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/pocket8.ipa",
+          "size": 4912862,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.6.2",
           "buildVersion": "11",
           "date": "2026-01-22",
@@ -36,9 +45,10 @@
         }
       ],
       "appPermissions": {
-        "backgroundAudio": false,
-        "backgroundFetch": false,
-        "photos": false
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "To play together with other devices nearby."
+        }
       }
     }
   ]
