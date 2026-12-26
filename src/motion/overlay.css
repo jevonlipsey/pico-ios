@@ -1,0 +1,219 @@
+/*
+ * How what lies over a game comes and goes: the pause menu, the settings, the
+ * rewind slider and the controls editor. The copies are of ghost.js.
+ */
+@keyframes come {
+  from {
+    opacity: var(--from, 0);
+  }
+}
+@keyframes go {
+  from {
+    opacity: var(--from, 1);
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* moving, the opacity is that of come and go */
+@keyframes from-select {
+  from {
+    scale: 0.86;
+  }
+}
+@keyframes to-select {
+  to {
+    scale: 0.92;
+  }
+}
+@keyframes rise {
+  from {
+    translate: var(--dx, 0) var(--dy, 10px);
+    opacity: 0;
+  }
+}
+@keyframes slide-from {
+  from {
+    translate: var(--dx, 0) var(--dy, 0);
+    opacity: var(--from, 0);
+  }
+}
+@keyframes slide-to {
+  from {
+    translate: var(--x, 0) 0;
+    opacity: var(--from, 1);
+  }
+  to {
+    translate: var(--dx, 0) var(--dy, 0);
+    opacity: 0;
+  }
+}
+
+.ghost {
+  pointer-events: none !important;
+}
+/* a copy stays still inside, only as a whole it moves */
+.ghost * {
+  pointer-events: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+.ghost .roll-leave-active {
+  display: none;
+}
+
+/* ------------------------------------------------------------- pause menu */
+
+.menu-dim {
+  animation: come var(--fade) backwards;
+}
+.menu-body {
+  animation: from-select var(--pop) backwards;
+}
+/* one after the other, all of them there within a fifth of a second */
+.menu-item {
+  animation: rise var(--move) backwards;
+  animation-delay: calc(var(--i, 0) * 10ms);
+}
+/* another page waits a moment, until the one before is out of the way */
+.menu-item.deeper {
+  --dx: 32px;
+  --dy: 0;
+  animation-delay: calc(60ms + var(--i, 0) * 8ms);
+}
+.menu-item.back {
+  --dx: -32px;
+  --dy: 0;
+  animation-delay: calc(60ms + var(--i, 0) * 8ms);
+}
+.menu-title {
+  animation: slide-from var(--move) 0.06s backwards;
+}
+.ghost.menu-closing {
+  animation: go var(--out) both;
+}
+.ghost.menu-closing > .menu-body {
+  animation: to-select var(--out) both !important;
+}
+/* the page before, in its place. its title only fades */
+.ghost.page-leaving {
+  position: absolute;
+  margin: 0;
+  /* quickly, or two pages of text lie on each other */
+  animation: slide-to var(--fade) both;
+}
+/* to the settings: the dim stays until the panel is there */
+.ghost.menu-closing.under {
+  animation: go var(--fade) 0.2s both;
+}
+.ghost.menu-closing.under > .menu-body {
+  animation: go var(--fade) both !important;
+}
+/* to the side, where the finger pushed it */
+.ghost.menu-closing.swiped > .menu-body {
+  animation: slide-to var(--out) both !important;
+}
+
+/* ----------------------------------------------- settings over the game */
+
+/* not the whole way: it covers the picture from the start, so the game never shows bare */
+.from-top {
+  --dy: -28%;
+}
+.from-bottom {
+  --dy: 28%;
+}
+.from-right {
+  --dx: 45%;
+}
+.from-middle {
+  --dy: 56px;
+}
+.panel-in {
+  animation: slide-from var(--move) backwards;
+}
+.ghost.panel-out {
+  animation: slide-to var(--out) both;
+}
+/* sideways only, or they would take over the --dy of the panel */
+.page-deeper {
+  --dx: 40px;
+  --dy: 0px;
+  animation: slide-from var(--move) 0.06s backwards;
+}
+.page-back {
+  --dx: -40px;
+  --dy: 0px;
+  animation: slide-from var(--move) 0.06s backwards;
+}
+.ghost.content-out {
+  animation: go var(--fade) both;
+}
+
+/* ------------------------------------------- rewind slider, editor panel */
+
+.sheet-in {
+  --dy: 48px;
+  animation: slide-from var(--move) backwards;
+}
+.ghost.sheet-out {
+  --dy: 48px;
+  animation: slide-to var(--out) both;
+}
+.drop-in {
+  --dy: -40px;
+  animation: slide-from var(--pop) backwards;
+}
+.boxes-in {
+  animation: come var(--fade) backwards;
+}
+.ghost.editor-out,
+.ghost.looks-out {
+  animation: go var(--out) both;
+}
+
+/* --------------------------------------------------- labels over the game */
+
+.label-enter-active {
+  transition: opacity var(--fade), scale var(--pop);
+}
+.label-leave-active {
+  transition: opacity var(--out), scale var(--out);
+}
+.label-enter-from,
+.label-leave-to {
+  opacity: 0;
+  scale: 0.7;
+}
+
+/* short fades only */
+@media (prefers-reduced-motion: reduce) {
+  .menu-dim,
+  .menu-item,
+  .menu-title,
+  .panel-in,
+  .page-deeper,
+  .page-back,
+  .sheet-in,
+  .drop-in,
+  .boxes-in {
+    animation-name: come !important;
+    animation-duration: 0.15s !important;
+    animation-delay: 0s !important;
+  }
+  .menu-body {
+    animation: none;
+  }
+  .ghost.menu-closing,
+  .ghost.page-leaving,
+  .ghost.panel-out,
+  .ghost.content-out,
+  .ghost.sheet-out,
+  .ghost.editor-out {
+    animation-name: go !important;
+    animation-duration: 0.1s !important;
+  }
+  .ghost.menu-closing > .menu-body {
+    animation: none !important;
+  }
+}

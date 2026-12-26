@@ -147,8 +147,12 @@ test("moving the controls", async ({ page }) => {
   // carrying a control: confirm, a few steps down, confirm
   const place = () => page.locator('[data-edit="dpad"]').evaluate((el) => el.getBoundingClientRect().top);
   await page.locator('[data-edit="dpad"]').evaluate((el) => el.click());
+  // it springs to where it goes
+  const rest = () => expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await rest();
   const before = await place();
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+  await rest();
   expect(await place()).toBeCloseTo(before - 30, 0);
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowUp");

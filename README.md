@@ -46,6 +46,7 @@ https://github.com/user-attachments/assets/ec24f92e-d29a-4319-8293-439487d60b35
 - **Multicart Games**: Import all carts of a game (or its ZIP) and Pocket8 works out which ones belong together.
 - **Sync & Backup**: Keep carts and saves the same on all your devices through a folder in iCloud Drive, or save everything to one file.
 - **Play Together**: Up to 8 players, with gamepads, two sets of touch controls, or other iPhones and iPads nearby over Wi-Fi or Bluetooth. Only one of them needs the game.
+- **Mouse Games**: Tap the picture, or use it like a laptop trackpad with click buttons, also with a gamepad.
 - **Your Setup**: Move and resize the touch controls, change the keyboard, rewind, fast-forward, record GIFs, or turn on the CRT screen.
 
 ## Technical Look

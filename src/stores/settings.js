@@ -36,6 +36,11 @@ const readPlayers = (text) => {
   return players.length ? [...new Set(players)].sort() : null;
 };
 
+/** { [cartId]: value }, without what is not such a value. */
+const byCart = (isValue) => ({
+  read: (text) => Object.fromEntries(Object.entries(JSON.parse(text) || {}).filter(([, value]) => isValue(value))),
+});
+
 /** A number between these two. */
 const between = (min, max) => ({
   read: (text) => {
@@ -64,6 +69,7 @@ const GAME_SETTINGS = {
     buttonOpacity: (value) => between(MIN_OPACITY, 1).read(JSON.stringify(value)),
     buttonSkin: (value) => oneOf(BUTTON_SKINS).read(value),
     controls: (value) => (isObject(value) ? value : null),
+    trackpadControls: (value) => (isObject(value) ? value : null),
   },
   screen: {
     shader: (value) => oneOf(SHADERS).read(value),
@@ -95,6 +101,13 @@ export const useSettingsStore = defineStore("settings", () => {
   const buttonSkin = stored("pico_button_skin", "classic", oneOf(BUTTON_SKINS));
   // what a tap on the picture clicks in a mouse game, 1 left or 2 right, by cart id
   const tapButtons = stored("pico_tap_buttons", {});
+  // how the mouse of a game is used, "tap" or "trackpad", by cart id
+  const mouseControl = stored("pico_mouse_control", {}, byCart((value) => value === "tap" || value === "trackpad"));
+  // if our cursor is shown over a game, by cart id. without one, only if it draws none
+  const mouseCursor = stored("pico_mouse_cursor", {}, byCart((value) => typeof value === "boolean"));
+  const trackpadSpeed = stored("pico_trackpad_speed", 1, between(0.5, 2));
+  // that it was explained once
+  const trackpadHint = stored("pico_trackpad_hint", false);
   const mixAudio = stored("pico_mix_audio", false);
   const autoResume = stored("pico_auto_resume", false);
   // keep the last seconds of a game, to go back to
@@ -108,6 +121,8 @@ export const useSettingsStore = defineStore("settings", () => {
   const gamepadPlayer = stored("pico_gamepad_player", 0, { read: readPlayer });
   // moved touch controls, see input/layout.js
   const controls = stored("pico_controls", { portrait: {}, landscape: {} });
+  // the same for what a trackpad has
+  const trackpadControls = stored("pico_trackpad_controls", { portrait: {}, landscape: {} });
   // what differs for single games, see forGame
   const gameSettings = stored("pico_game_settings", {}, { read: readGames });
 
@@ -192,6 +207,10 @@ export const useSettingsStore = defineStore("settings", () => {
     buttonOpacity,
     buttonSkin,
     tapButtons,
+    mouseControl,
+    mouseCursor,
+    trackpadSpeed,
+    trackpadHint,
     mixAudio,
     autoResume,
     rewind,
@@ -202,6 +221,7 @@ export const useSettingsStore = defineStore("settings", () => {
     keyboardPlayer,
     gamepadPlayer,
     controls,
+    trackpadControls,
     forGame,
     forgetGame,
     forgetGames,

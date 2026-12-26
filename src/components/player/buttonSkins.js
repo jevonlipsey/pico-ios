@@ -50,6 +50,11 @@ export const GLYPHS = {
   o: pixelPath([" ##### ", "#######", "##   ##", "##   ##", "##   ##", "#######", " ##### "]),
   x: pixelPath(["##   ##", "### ###", " ##### ", "  ###  ", " ##### ", "### ###", "##   ##"]),
 };
+/** A mouse with its left or right button filled, 7 by 9. */
+export const MOUSE_GLYPHS = {
+  clickleft: pixelPath([" ##### ", "####  #", "####  #", "####  #", "#######", "#     #", "#     #", "#     #", " ##### "]),
+  clickright: pixelPath([" ##### ", "#  ####", "#  ####", "#  ####", "#######", "#     #", "#     #", "#     #", " ##### "]),
+};
 /** << and >>, 9 by 7. */
 export const WIND_GLYPHS = {
   rewind: pixelPath(["   ##  ##", "  ##  ## ", " ##  ##  ", "##  ##   ", " ##  ##  ", "  ##  ## ", "   ##  ##"]),
