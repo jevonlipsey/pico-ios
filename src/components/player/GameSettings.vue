@@ -7,12 +7,12 @@
   <div
     ref="panel"
     :key="from"
-    class="panel-in absolute z-50 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar touch-pan-y glass-panel !bg-neutral-900/95 !backdrop-blur-none"
+    class="absolute z-50 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar touch-pan-y glass-panel !bg-neutral-900/95 !backdrop-blur-none"
     :class="[placeClass, from]"
     :style="placeStyle"
     data-testid="game-settings"
   >
-    <div ref="content" :key="page" class="max-w-md mx-auto px-4 py-3" :class="turn">
+    <div :key="page" class="max-w-md mx-auto px-4 py-3" :class="turn">
       <SettingsPage
         :page="page"
         :game="game"
@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { leaveBehind, takeOver } from "../../motion/ghost";
 import SettingsPage from "../ui/SettingsPage.vue";
 
@@ -58,12 +58,23 @@ const from = computed(() => {
 });
 
 const panel = ref(null);
-const content = ref(null);
 // deeper pages come from the right, going back from the left
 const turn = ref("");
 const DEPTH = { main: 0, input: 2, saves: 2 };
 
-onMounted(() => takeOver(panel.value, "panel-out"));
+/*
+ * Set moving only once the page on it has found where its focus goes: it looks
+ * for what is on screen, and a panel that is still coming is partly not.
+ */
+async function comeIn() {
+  await nextTick();
+  panel.value?.classList.add("panel-in");
+}
+onMounted(() => {
+  takeOver(panel.value, "panel-out");
+  comeIn();
+});
+watch(from, comeIn);
 onBeforeUnmount(() => leaveBehind(panel.value, `panel-out ${from.value}`));
 // before the next page is drawn: what is there now leaves
 watch(
@@ -73,12 +84,8 @@ watch(
     // the classes still say where it was
     const edge = [...panel.value.classList].find((name) => name.startsWith("from-"));
     if ((now === "screen") !== (before === "screen")) return leaveBehind(panel.value, `panel-out ${edge}`);
-    const ghost = leaveBehind(content.value, "content-out");
-    if (!ghost) return;
-    ghost.style.top = `${content.value.offsetTop}px`;
-    ghost.style.left = `${content.value.offsetLeft}px`;
-    ghost.style.width = `${content.value.offsetWidth}px`;
-    ghost.style.setProperty("--dx", turn.value === "page-deeper" ? "-40px" : "40px");
+    // the whole panel as it was: a copy inside it would keep it scrolled
+    leaveBehind(panel.value, "content-out");
   },
 );
 

@@ -172,6 +172,8 @@ for (const [name, width, height] of [["small phone", 320, 568], ["phone", 393, 8
     await start(page, PLAIN);
     // rows may only be further down, never too wide
     const check = async (where) => {
+      // pages slide in from the side, what counts is where they end up
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
       const wide = await page.evaluate(() =>
         [...document.querySelectorAll("[data-nav], h1, h2")]
           .filter((el) => el.getClientRects().length)
