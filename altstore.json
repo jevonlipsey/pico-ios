@@ -45,7 +45,7 @@
         }
       ],
       "appPermissions": {
-        "entitlements": [],
+        "entitlements": ["com.apple.security.application-groups"],
         "privacy": {
           "NSLocalNetworkUsageDescription": "To play together with other devices nearby."
         }

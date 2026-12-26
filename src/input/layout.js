@@ -65,11 +65,13 @@ function defaultsForAll(width, height, isPortrait, players) {
 }
 
 // rewind and fast forward are like shoulder buttons: at the top, wide and flat
-const EDGE = 4; // to the edges of the area
+const INSET = { portrait: 18, landscape: 8 }; // to the side, in line with the directions
+const BELOW = 10; // to the top, or the picture above
+const EDGE = 4; // to both where it is tight
 const APART = 10; // to other controls, and to the picture where it is beside them
-const LARGEST = { width: 132, height: 42 };
-/** Still easy to hit. Smaller only happens where nothing else fits. */
-const SMALLEST = { width: 64, height: 28 };
+const LARGEST = 84;
+/** Still easy to hit, there is more around it that counts. Smaller only happens where nothing else fits. */
+const SMALLEST = { width: 56, height: 24 };
 const TINY = { width: 40, height: 24 };
 const STEP = 4;
 
@@ -92,12 +94,11 @@ function* sizes(from, to) {
  * They mirror each other if both have to be placed.
  */
 function placeShoulders(area, names, others, { picture, top = 0 }, isTiny = false) {
-  const { width, height } = area;
-  const start = top + EDGE;
-  const wanted = isTiny ? TINY : {
-    width: Math.round(clamp(width * 0.27, SMALLEST.width, LARGEST.width) / STEP) * STEP,
-    height: Math.round(clamp(width * 0.1, SMALLEST.height + 6, LARGEST.height) / 2) * 2,
-  };
+  const { width, height, isPortrait } = area;
+  const start = top + BELOW;
+  const inset = isPortrait ? INSET.portrait : INSET.landscape;
+  const usual = Math.round(clamp(isPortrait ? width * 0.162 : height * 0.18, 64, LARGEST));
+  const wanted = isTiny ? TINY : { width: usual, height: Math.max(SMALLEST.height, Math.round(usual * 0.36)) };
   const mirrored = (place) => ({ ...place, x: width - place.x });
   // everything is thought of on the left side
   const inTheWay = names.flatMap((name) => (name === "fast" ? others.map(mirrored) : others));
@@ -107,22 +108,22 @@ function placeShoulders(area, names, others, { picture, top = 0 }, isTiny = fals
   const at = (size, left, y) => ({ x: left + size.width / 2, y: y + size.height / 2, ...size });
 
   const inCorner = (gap) => {
-    for (const size of sizes(wanted, SMALLEST)) if (fits(at(size, EDGE, start), gap)) return at(size, EDGE, start);
+    for (const size of sizes(wanted, SMALLEST)) if (fits(at(size, inset, start), gap)) return at(size, inset, start);
     return null;
   };
   /** The closest place to the corner on its side of the screen. */
   const nearby = (smallest, gap) => {
     let best = null;
     // the closest one touches something at its left and at its top
-    const lefts = [EDGE, ...[...inTheWay, ...pictures].map((other) => other.x + other.width / 2 + gap)].sort((a, b) => a - b);
-    const tops = [start, ...[...inTheWay, ...pictures].map((other) => other.y + other.height / 2 + gap)].sort((a, b) => a - b);
+    const lefts = [EDGE, inset, ...[...inTheWay, ...pictures].map((other) => other.x + other.width / 2 + gap)].sort((a, b) => a - b);
+    const tops = [top + EDGE, start, ...[...inTheWay, ...pictures].map((other) => other.y + other.height / 2 + gap)].sort((a, b) => a - b);
     for (const size of sizes(wanted, smallest)) {
       for (const y of tops) {
-        if (y < start || y > height - size.height) continue;
+        if (y < top + EDGE || y > height - size.height) continue;
         for (const left of lefts) {
           if (left < EDGE || left > width / 2 - size.width - EDGE) continue;
-          const cost = y - start + (left - EDGE) * 3 + (wanted.width - size.width) + (wanted.height - size.height) * 4;
-          if (best && cost >= best.cost) break;
+          const cost = Math.abs(y - start) + Math.abs(left - inset) * 3 + (wanted.width - size.width) + (wanted.height - size.height) * 4;
+          if (best && cost >= best.cost) continue;
           const place = at(size, left, y);
           if (fits(place, gap)) best = { ...place, cost };
         }
@@ -143,9 +144,12 @@ function placeShoulders(area, names, others, { picture, top = 0 }, isTiny = fals
   return Object.fromEntries(names.map((name) => [name, name === "fast" ? mirrored(place) : place]));
 }
 
+/** The smallest and the largest that the player can make a control. */
+export const SCALES = [0.4, 1.6];
+
 /** Where the player moved it, and how large. */
 function applyMove(place, { x, y, scale = 1 } = {}, width, height) {
-  place.scale = clamp(scale, 0.6, 1.6);
+  place.scale = clamp(scale, ...SCALES);
   place.width *= place.scale;
   place.height *= place.scale;
   if (Number.isFinite(x)) place.x = x * width;
@@ -170,7 +174,7 @@ export function placeControls(width, height, isPortrait, moved = {}, players = [
   // these are newer than some layouts, so they take what is left
   const isMoved = (name) => Number.isFinite(moved[name]?.x) && Number.isFinite(moved[name]?.y);
   const others = Object.values(places);
-  const area = { width, height };
+  const area = { width, height, isPortrait };
   const own = shoulders.filter(isMoved);
   const mine = own.length ? placeShoulders(area, own, [], space) : {};
   for (const name of own) applyMove(mine[name], moved[name], width, height);
