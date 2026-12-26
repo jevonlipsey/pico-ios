@@ -64,6 +64,8 @@ const useTrackpad = async (page) => {
   await page.getByRole("button", { name: "Mouse: tap" }).click();
   await resume(page);
   await expect(control(page, "pad")).toBeVisible();
+  // they may still be coming up, and tests measure where they are
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
 };
 
 async function setup(page, files = [cart("mouse.p8", MOUSE)]) {
@@ -374,7 +376,8 @@ test("moved controls are kept apart, and Reset only undoes what is shown", async
   [usual, pad] = await stored();
   expect(usual).toBe(old);
   expect(JSON.parse(pad).portrait).toEqual({});
-  expect(await middle(control(page, "pad"))).toEqual(before);
+  // it glides there
+  await expect.poll(() => middle(control(page, "pad"))).toEqual(before);
   await drag("pad", 30, -10);
   await page.getByRole("button", { name: "Done" }).click();
   await menu(page);

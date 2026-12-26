@@ -24,7 +24,7 @@
     v-for="button in buttons"
     :key="button.name"
     class="control rounded-full border"
-    :class="clickClass(clicking[button.name])"
+    :class="[clickClass(clicking[button.name]), { 'is-down': clicking[button.name], 'is-flat': skin === 'pixel' }]"
     :style="styleOf(places[button.name])"
     :data-control="button.name"
     :data-held="clicking[button.name] ? '' : undefined"
@@ -108,6 +108,8 @@ const styleOf = ({ x, y, width, height }) => ({
   height: `${Math.round(height)}px`,
   // whole pixels, or the pixel art on it gets blurry
   transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
+  // so that `scale` is about its own middle
+  transformOrigin: `${x}px ${y}px`,
 });
 
 const padClass = computed(() => {
@@ -154,5 +156,18 @@ defineExpose({
   top: 0;
   will-change: transform;
   pointer-events: none;
+  /* like the other controls: down at once, springs back */
+  transition: scale var(--press), translate var(--press), background-color var(--fade), border-color var(--fade);
+}
+.control.is-down {
+  scale: 0.92;
+  transition: none;
+}
+.control.is-flat {
+  transition: translate 0.12s steps(2);
+}
+.control.is-flat.is-down {
+  scale: none;
+  translate: 0 2px;
 }
 </style>
