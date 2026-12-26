@@ -60,6 +60,8 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
         }
         DispatchQueue.main.async {
             UIApplication.shared.shortcutItems = items
+            // Siri knows the games by name, see Shortcuts.swift
+            if #available(iOS 16.0, *) { Pocket8Shortcuts.updateAppShortcutParameters() }
             call.resolve()
         }
     }

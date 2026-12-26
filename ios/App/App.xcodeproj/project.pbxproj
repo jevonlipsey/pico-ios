@@ -22,6 +22,8 @@
 		945BA3202F95AA9400C7BD13 /* Pocket8Plugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */; };
 		945BA3232F95AA9400C7BD13 /* NearbyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */; };
 		945BA3212F95AA9400C7BD13 /* NearbySession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3222F95AA9400C7BD13 /* NearbySession.swift */; };
+		945BA3252F95AA9400C7BD13 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3262F95AA9400C7BD13 /* Shortcuts.swift */; };
+		945BA3272F95AA9400C7BD13 /* ShortcutLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 945BA3282F95AA9400C7BD13 /* ShortcutLinks.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +43,8 @@
 		945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pocket8Plugin.swift; sourceTree = "<group>"; };
 		945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyPlugin.swift; sourceTree = "<group>"; };
 		945BA3222F95AA9400C7BD13 /* NearbySession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbySession.swift; sourceTree = "<group>"; };
+		945BA3262F95AA9400C7BD13 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		945BA3282F95AA9400C7BD13 /* ShortcutLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutLinks.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -80,6 +84,8 @@
 				945BA31F2F95AA9400C7BD13 /* Pocket8Plugin.swift */,
 				945BA3242F95AA9400C7BD13 /* NearbyPlugin.swift */,
 				945BA3222F95AA9400C7BD13 /* NearbySession.swift */,
+				945BA3262F95AA9400C7BD13 /* Shortcuts.swift */,
+				945BA3282F95AA9400C7BD13 /* ShortcutLinks.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				9A5CE0012F95AA9400C7BD13 /* SceneDelegate.swift */,
@@ -185,6 +191,8 @@
 				945BA3202F95AA9400C7BD13 /* Pocket8Plugin.swift in Sources */,
 				945BA3232F95AA9400C7BD13 /* NearbyPlugin.swift in Sources */,
 				945BA3212F95AA9400C7BD13 /* NearbySession.swift in Sources */,
+				945BA3252F95AA9400C7BD13 /* Shortcuts.swift in Sources */,
+				945BA3272F95AA9400C7BD13 /* ShortcutLinks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
