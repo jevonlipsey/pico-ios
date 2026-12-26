@@ -102,10 +102,10 @@ const PAGES = {
         items: [
           openPage("controls", "Controls", "Joystick, buttons, keyboard"),
           openPage("screen", "Picture and sound", "Screen FX, volume"),
-          openPage("players", "Players", "Who plays with what"),
-          openPage("games", "Games and saves", "Autosave and saved games"),
-          openPage("sync", "Sync and backup", props.game ? "Back up carts and saves" : sync.problem || "Keep carts and saves safe"),
-          ...(isIos && !props.game ? [openPage("about", "About", "Review and support Pocket8")] : []),
+          openPage("players", "Players", "Gamepads, keyboard, touch controls"),
+          openPage("games", "Games and saves", "Autosave, saved games"),
+          openPage("sync", "Sync and backup", props.game ? "Backup file" : sync.problem || "iCloud Drive sync, backup file"),
+          ...(isIos && !props.game ? [openPage("about", "About", "Review, support")] : []),
         ],
       },
     ],
@@ -115,12 +115,12 @@ const PAGES = {
     groups: [
       {
         items: [
-          toggle("useJoystick", "Virtual joystick", "A stick instead of a D-pad"),
-          toggle("swapButtons", "Swap O and X", "On screen and on gamepads"),
+          toggle("useJoystick", "Virtual joystick", "Replaces the D-pad"),
+          toggle("swapButtons", "Swap O and X", "Applies to on-screen buttons and gamepads"),
           slider("buttonOpacity", "Button opacity", MIN_OPACITY),
           {
             label: "Move controls",
-            about: settings.hideControls ? "The on-screen controls are hidden" : "Place and size them as you like",
+            about: settings.hideControls ? "The on-screen controls are hidden" : "Change position and size",
             disabled: settings.hideControls,
             run: () =>
               props.game
@@ -130,9 +130,9 @@ const PAGES = {
                     message: "They are moved on top of a game. While one runs, open the pause menu, then Settings and Controls.",
                   }),
           },
-          toggle("haptics", "Haptic feedback", "Feel the on-screen buttons"),
-          toggle("hideControls", "Hide on-screen controls", "For playing with a gamepad or keyboard"),
-          openPage("input", "Keyboard", "Choose the keys"),
+          toggle("haptics", "Haptic feedback", "Vibrate when on-screen buttons are pressed"),
+          toggle("hideControls", "Hide on-screen controls", "For use with a gamepad or keyboard"),
+          openPage("input", "Keyboard", "Change key assignments"),
         ],
       },
     ],
@@ -144,13 +144,13 @@ const PAGES = {
         items: [
           {
             label: "Screen FX",
-            about: "Look like an old screen",
+            about: "Simulates a CRT display",
             value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader],
             run: () => (settings.shader = SHADERS[(SHADERS.indexOf(settings.shader) + 1) % SHADERS.length]),
           },
           slider("volume", "Game volume", 0, settings.muted ? "Games are muted" : ""),
-          toggle("muted", "Mute games", "No sound at all"),
-          toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
+          toggle("muted", "Mute games", "Turn off all game sound"),
+          toggle("mixAudio", "Mix with other audio", "Allow audio from other apps while playing"),
         ],
       },
     ],
@@ -161,8 +161,8 @@ const PAGES = {
       ...(nearby && !props.game
         ? [
             {
-              title: "Playing together",
-              items: [{ label: "Join a nearby game", about: "Play along on this device", run: () => router.push("/join") }],
+              title: "Nearby play",
+              items: [{ label: "Join a nearby game", about: "Connect to a game running on another device", run: () => router.push("/join") }],
             },
           ]
         : []),
@@ -171,13 +171,13 @@ const PAGES = {
         items: [
           {
             label: "First gamepad",
-            about: "More gamepads are the players after it",
+            about: "Additional gamepads use the next player numbers",
             value: `Player ${settings.gamepadPlayer + 1}`,
             run: () => (settings.gamepadPlayer = nextPlayer(settings.gamepadPlayer)),
           },
           {
             label: "Keyboard",
-            about: "Also for menus, whoever it is",
+            about: "Player controlled by the keyboard",
             value: `Player ${settings.keyboardPlayer + 1}`,
             run: () => (settings.keyboardPlayer = nextPlayer(settings.keyboardPlayer)),
           },
@@ -203,8 +203,8 @@ const PAGES = {
           ...(props.game
             ? []
             : [
-                { label: "Rescan library", about: "Look for carts added in the Files app", run: rescan },
-                { label: "Test cart", about: "Check buttons, sound and touch on this device", run: playTestCart },
+                { label: "Rescan library", about: "Find carts added through the Files app", run: rescan },
+                { label: "Test cart", about: "Test buttons, sound and touch input", run: playTestCart },
               ]),
         ],
       },
@@ -230,13 +230,13 @@ const PAGES = {
                   label: "Sync with other devices",
                   about:
                     sync.problem ||
-                    (sync.folder ? `Uses the folder ${sync.folder}` : "Share carts and saves through iCloud Drive"),
+                    (sync.folder ? `Folder: ${sync.folder}` : "Sync carts and saves through iCloud Drive"),
                   value: sync.status,
                   run: openSync,
                 },
               ]
             : []),
-          { label: "Back up everything", about: "Carts and saves in one file, for iCloud Drive or another device", run: makeBackup },
+          { label: "Back up everything", about: "Export all carts and saves to one file", run: makeBackup },
         ],
       },
     ],
@@ -249,7 +249,7 @@ const PAGES = {
           ? [
               { label: "Review Pocket8", about: "Rate it on the App Store", run: openReviewPage },
               ...(canSupport.value
-                ? [{ label: "Support on Ko-fi", about: "Buy the developer a coffee, if you like", run: openSupportPage }]
+                ? [{ label: "Support on Ko-fi", about: "Donate to the developer", run: openSupportPage }]
                 : []),
             ]
           : [],
