@@ -73,6 +73,7 @@ const GAME_SETTINGS = {
   },
   screen: {
     shader: (value) => oneOf(SHADERS).read(value),
+    picture: (value) => (isObject(value) ? value : null),
   },
 };
 const GAME_CHECKS = Object.assign({}, ...Object.values(GAME_SETTINGS));
@@ -119,10 +120,12 @@ export const useSettingsStore = defineStore("settings", () => {
   const touchPlayers = stored("pico_touch_players", [0], { read: readPlayers });
   const keyboardPlayer = stored("pico_keyboard_player", 0, { read: readPlayer });
   const gamepadPlayer = stored("pico_gamepad_player", 0, { read: readPlayer });
-  // moved touch controls, see input/layout.js
+  // moved touch controls by kind of screen, see layoutName in input/layout.js
   const controls = stored("pico_controls", { portrait: {}, landscape: {} });
   // the same for what a trackpad has
   const trackpadControls = stored("pico_trackpad_controls", { portrait: {}, landscape: {} });
+  // and for where the picture is, see placePicture
+  const picture = stored("pico_picture", {}, { read: (text) => (isObject(JSON.parse(text)) ? JSON.parse(text) : null) });
   // what differs for single games, see forGame
   const gameSettings = stored("pico_game_settings", {}, { read: readGames });
 
@@ -222,6 +225,7 @@ export const useSettingsStore = defineStore("settings", () => {
     gamepadPlayer,
     controls,
     trackpadControls,
+    picture,
     forGame,
     forgetGame,
     forgetGames,

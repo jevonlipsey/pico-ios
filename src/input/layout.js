@@ -305,3 +305,53 @@ function withTrackpad(width, height, isPortrait, moved, players, shoulders, spac
 
 /** Wide and low screens get the controls on top of the game, at the sides. */
 export const isPortraitLayout = (width, height) => width / height <= 0.75 && height > 570;
+
+/*
+ * What the player arranged is kept for each kind of screen: upright and
+ * sideways, small and large. A phone that folds has all four. The names of the
+ * small ones are those of older versions, which had no others.
+ */
+const LARGE = 500;
+const TALL_AND_LOW = "landscape-tall";
+
+/** @returns {string} which of the player's arrangements a screen uses */
+export function layoutName(width, height) {
+  const name = isPortraitLayout(width, height) ? "portrait" : height > width ? TALL_AND_LOW : "landscape";
+  return Math.min(width, height) >= LARGE ? `${name}-large` : name;
+}
+
+/** The arrangement for a screen. Until it has its own, that of the closest one. */
+export function layoutFor(all, name) {
+  const [usual] = name.split("-");
+  return all?.[name] ?? all?.[usual] ?? {};
+}
+
+/** The smallest that the picture can be made, of the size it has by itself. */
+export const SMALLEST_PICTURE = 0.4;
+
+/**
+ * Where the picture of the game is.
+ * @param {{ width: number, height: number }} screen
+ * @param {{ x: number, y: number, side: number }} home the square it is in by
+ *   itself, by its middle
+ * @param {{ x?: number, y?: number, width?: number, height?: number }} [own]
+ *   what the player chose: how far from there, in parts of the screen, and how
+ *   large, in parts of the square
+ * @returns {{ x, y, width, height }} in pixels, by its middle, always
+ *   completely on the screen
+ */
+export function placePicture(screen, home, own = {}) {
+  const part = (value) => (Number.isFinite(value) ? value : 1);
+  const offset = (value) => (Number.isFinite(value) ? value : 0);
+  const smallest = home.side * SMALLEST_PICTURE;
+  // in whole pixels, like the square
+  const width = Math.round(clamp(part(own.width) * home.side, smallest, Math.max(home.side, screen.width)));
+  const height = Math.round(clamp(part(own.height) * home.side, smallest, Math.max(home.side, screen.height)));
+  const inside = (middle, size, room) => (size >= room ? room / 2 : clamp(middle, size / 2, room - size / 2));
+  return {
+    x: inside(home.x + offset(own.x) * screen.width, width, screen.width),
+    y: inside(home.y + offset(own.y) * screen.height, height, screen.height),
+    width,
+    height,
+  };
+}

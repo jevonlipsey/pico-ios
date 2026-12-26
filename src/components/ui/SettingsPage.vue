@@ -59,7 +59,7 @@ const props = defineProps({
   // if our cursor is shown over it
   isCursorShown: Boolean,
 });
-const emit = defineEmits(["open", "back", "load", "move-controls", "tap-button", "mouse-control"]);
+const emit = defineEmits(["open", "back", "load", "move-controls", "move-picture", "tap-button", "mouse-control"]);
 
 const version = __APP_VERSION__;
 const router = useRouter();
@@ -178,7 +178,7 @@ const PAGES = {
         },
         {
           label: "Move controls",
-          about: settings.hideControls ? "The on-screen controls are hidden" : "Change position and size",
+          about: settings.hideControls ? "The on-screen controls are hidden" : "Change position and size, separately for portrait and landscape",
           disabled: settings.hideControls,
           run: () =>
             props.game
@@ -237,6 +237,17 @@ const PAGES = {
           about: "Simulates a CRT display",
           value: { off: "Off", soft: "Soft", crt: "CRT" }[own.value.shader],
           run: () => (own.value.shader = SHADERS[(SHADERS.indexOf(own.value.shader) + 1) % SHADERS.length]),
+        },
+        {
+          label: "Size and position",
+          about: "Move, resize or stretch the picture",
+          run: () =>
+            props.game
+              ? emit("move-picture")
+              : alert({
+                  title: "Size and position",
+                  message: "The picture is moved while a game runs. Open the pause menu, then Settings and Picture and sound.",
+                }),
         },
       ],
       [

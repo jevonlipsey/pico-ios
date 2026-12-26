@@ -60,6 +60,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - A screen calls `useNavigation(root, { onBack })` and marks what can be reached with `data-nav`. No indexes. `data-nav-start` is where to begin, `data-nav-list` lets left and right wrap lines.
 - Use `useDialogs()` rather than `alert()` or native dialogs, they do not work with a gamepad.
 - Button bits: left 1, right 2, up 4, down 8, O 16, X 32, pause 64.
+- What stays on screen while the rest scrolls behind it is in a `data-nav-bar`, like the header of the library.
 - Polling only runs while a gamepad is connected or a key is held.
 - Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
 
@@ -88,6 +89,9 @@ Rewind and fast forward are shoulder buttons. `placeShoulders` in `input/layout.
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.
 
 The looks of the touch buttons (`buttonSkin`): Classic is in the classes of `TouchControls.vue`, Glass and Outline in `style.css`, Pixel in `components/player/pixelArt.js`. The letter must stay the only near-white thing on O and X, the centering tests rely on it.
+
+### Where things are on the screen
+`usePlayLayout` places the picture and the touch controls. What the player moved is kept per kind of screen (`layoutName`: portrait or landscape, small or large, so a phone that folds has four), and falls back to `portrait` and `landscape`, which is all that older versions had. The picture is moved and stretched in `PictureEditor.vue`, `placePicture` keeps it on the screen. A square of the usual size stays free for it, so the controls stay where they are. Measure elements with a `ResizeObserver`, not on `resize`: when an iPhone is turned that can come before the new size.
 
 ### Files
 All in `Documents`, visible in the Files app. Go through `services/storage.js`.

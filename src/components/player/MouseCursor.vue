@@ -6,8 +6,9 @@
   <svg
     ref="arrow"
     class="absolute left-0 top-0 pointer-events-none will-change-transform overflow-visible"
-    :width="6 * cell"
-    :height="10 * cell"
+    :width="6 * cell.x"
+    :height="10 * cell.y"
+    preserveAspectRatio="none"
     viewBox="0 0 6 10"
     shape-rendering="crispEdges"
     data-testid="mouse-cursor"
@@ -21,8 +22,9 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
 const props = defineProps({
-  // the width of the picture, in CSS pixels
-  side: { type: Number, required: true },
+  // the size of the picture, in CSS pixels
+  width: { type: Number, required: true },
+  height: { type: Number, required: true },
   // where it starts, in cart pixels
   at: { type: Object, required: true },
 });
@@ -34,7 +36,7 @@ const pixels = (kind) =>
 const RIM = pixels("#");
 const FACE = pixels("o");
 
-const cell = computed(() => props.side / 128);
+const cell = computed(() => ({ x: props.width / 128, y: props.height / 128 }));
 const arrow = ref(null);
 let x = props.at.x;
 let y = props.at.y;
@@ -42,7 +44,7 @@ let frame = null;
 
 function draw() {
   frame = null;
-  arrow.value.style.transform = `translate3d(${Math.round(x) * cell.value}px, ${Math.round(y) * cell.value}px, 0)`;
+  arrow.value.style.transform = `translate3d(${Math.round(x) * cell.value.x}px, ${Math.round(y) * cell.value.y}px, 0)`;
 }
 
 onMounted(draw);

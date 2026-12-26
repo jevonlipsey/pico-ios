@@ -3,7 +3,7 @@
   <div
     ref="root"
     class="sheet-in absolute inset-x-0 z-40 flex justify-center p-3 touch-none"
-    :class="isBelow ? 'top-full' : 'bottom-0'"
+    :style="below ? { top: `min(${below}px, 100% - 12rem)` } : { bottom: 0 }"
     data-testid="rewind"
   >
     <div class="w-full max-w-sm rounded-2xl glass-panel !bg-neutral-900/95 !backdrop-blur-none p-3 grid gap-1">
@@ -41,8 +41,8 @@ import { haptics } from "../../utils/haptics";
 const props = defineProps({
   // see useRewind. the slider is in ms, from the first moment to where the game was
   position: { type: Object, required: true },
-  // there is space below the picture
-  isBelow: Boolean,
+  // where the picture ends, if there is space below it
+  below: { type: Number, default: 0 },
 });
 const emit = defineEmits(["go", "move", "done", "cancel"]);
 

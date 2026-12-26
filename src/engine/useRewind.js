@@ -114,6 +114,8 @@ export function useRewind(session, isRunning, tape, { redraw, onNotice }) {
       seconds: (rewind.time - way.at) / 1000,
       at: (way.target ?? way.at) - rewind.oldest,
       length: rewind.time - rewind.oldest,
+      // the button was let go, the picture only comes to rest
+      isReleased: way.mode === "glide",
     };
     frame = requestAnimationFrame(step);
   }

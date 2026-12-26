@@ -24,6 +24,7 @@
         @back="$emit('back')"
         @load="$emit('load', $event)"
         @move-controls="$emit('move-controls')"
+        @move-picture="$emit('move-picture')"
         @tap-button="$emit('tap-button', $event)"
       />
     </div>
@@ -47,7 +48,7 @@ const props = defineProps({
   mouseControl: { type: String, default: "" },
   isCursorShown: Boolean,
 });
-defineEmits(["open", "back", "load", "move-controls", "tap-button", "mouse-control"]);
+defineEmits(["open", "back", "load", "move-controls", "move-picture", "tap-button", "mouse-control"]);
 
 const showsPicture = computed(() => props.page === "screen");
 

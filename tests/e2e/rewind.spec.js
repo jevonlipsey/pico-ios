@@ -318,3 +318,40 @@ test("it can be turned off", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(button(page, "Rewind")).toBeVisible();
 });
+
+test("what says that it rewinds fades as soon as the button is let go", async ({ page }) => {
+  await start(page);
+  await playTo(page, 400);
+  await page.keyboard.down("Backspace");
+  await expect(label(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  // the picture still comes to rest then, so the game does not run yet
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="rewinding"]');
+    new MutationObserver((_, me) => {
+      if (!el.classList.contains("label-leave-active")) return;
+      me.disconnect();
+      window.faded = { isPaused: document.querySelector("iframe").contentWindow.P8.paused, time: getComputedStyle(el).transitionDuration };
+    }).observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+  await page.keyboard.up("Backspace");
+  await expect(label(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.faded)).toEqual({ isPaused: true, time: "0.3s" });
+  await isPlaying(page);
+});
+
+test("a chosen speed is only told for a moment", async ({ page }) => {
+  await start(page);
+  const winding = page.getByTestId("winding");
+  await page.keyboard.press("Escape");
+  await button(page, "More").click();
+  await button(page, "Speed: 1x").click();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
+  await expect(winding).toBeVisible();
+  await expect(winding).toHaveCount(0);
+  expect(await engine(page, (w) => w.P8.rate)).toBeGreaterThan(1);
+  await page.keyboard.down("Tab");
+  await expect(winding).toBeVisible();
+  await page.keyboard.up("Tab");
+  await expect(winding).toHaveCount(0);
+});

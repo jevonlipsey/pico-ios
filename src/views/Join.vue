@@ -5,21 +5,23 @@
     :class="isPlaying ? ['bg-black touch-none', rootClass] : 'bg-screen'"
   >
     <template v-if="isPlaying">
-      <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
-        <canvas ref="canvas" width="128" height="128" class="absolute inset-0 w-full h-full pixelated" data-testid="guest-picture"></canvas>
-        <CrtScreen v-if="settings.shader !== 'off'" :key="settings.shader" :look="settings.shader" :source="canvas" :on-draw="onDraw" />
-        <Transition name="fade">
-          <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico text-pico" data-testid="guest-paused">
-            Paused
-          </p>
-        </Transition>
+      <div class="relative shrink-0" :style="{ width: `${side}px`, height: `${side}px` }">
+        <div class="absolute bg-black" :style="pictureStyle">
+          <canvas ref="canvas" width="128" height="128" class="absolute inset-0 w-full h-full pixelated" data-testid="guest-picture"></canvas>
+          <CrtScreen v-if="settings.shader !== 'off'" :key="settings.shader" :look="settings.shader" :source="canvas" :on-draw="onDraw" />
+          <Transition name="fade">
+            <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico text-pico" data-testid="guest-paused">
+              Paused
+            </p>
+          </Transition>
+        </div>
       </div>
       <div
         v-if="!settings.hideControls"
         class="[transition:opacity_var(--fade)]"
         :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons }]"
       >
-        <TouchControls :is-portrait="isPortrait" :moved="moved" @menu="askToLeave" />
+        <TouchControls :is-portrait="isPortrait" :moved="moved" :picture="canvas" :picture-at="picture" @menu="askToLeave" />
       </div>
       <button
         v-else-if="!hasButtons"
@@ -88,7 +90,7 @@ const joining = ref("");
 const isPlaying = ref(false);
 const problem = ref("");
 const info = ref({});
-const { isPortrait, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
+const { isPortrait, side, picture, pictureStyle, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
 useNavigation(list, { onBack: goBack });
 
 let search = null;

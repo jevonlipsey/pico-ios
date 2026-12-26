@@ -4,81 +4,75 @@
     class="fixed inset-0 bg-black text-white overflow-hidden touch-none overscroll-none select-none flex flex-col items-center"
     :class="isTall && settingsPage ? 'pt-[max(env(safe-area-inset-top),30px)]' : rootClass"
   >
-    <!-- the game. always a square, as large as fits -->
-    <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
-      <div ref="stage" class="absolute inset-0" data-testid="stage"></div>
-      <CrtScreen
-        v-if="isRunning"
-        :key="own.shader"
-        :look="own.shader"
-        :source="game.session.value?.canvas"
-        :on-draw="game.onDraw"
-        :tape="game.tape"
-      />
-      <div
-        class="absolute inset-0"
-        data-testid="picture-touch"
-        @pointerdown="onGameTouch"
-        @pointermove="onGameTouch"
-        @pointerup="onGameTouch"
-        @pointercancel="onGameTouch"
-        @touchstart.prevent
-      ></div>
-
-      <MouseCursor v-if="isCursorOn" ref="cursor" :side="side" :at="trackpad" />
-
-      <!-- the label of the cover fills the square until the game is there, see flight.js -->
-      <Transition name="handover">
+    <!-- a square as large as fits is kept free for the game, wherever the player has moved it -->
+    <div class="relative shrink-0" :style="{ width: `${side}px`, height: `${side}px` }">
+      <div class="absolute bg-black" :style="pictureStyle" data-testid="picture">
+        <div ref="stage" class="absolute inset-0" data-testid="stage"></div>
+        <CrtScreen
+          v-if="isRunning"
+          :key="own.shader"
+          :look="own.shader"
+          :source="game.session.value?.canvas"
+          :on-draw="game.onDraw"
+          :tape="game.tape"
+        />
         <div
-          v-if="status === 'starting' || status === 'failed'"
-          class="absolute inset-0 bg-black overflow-hidden flex flex-col items-center justify-center gap-5 p-8 text-center"
-          data-testid="loading"
-        >
-          <img
-            v-if="cover"
-            :src="cover"
-            alt=""
-            class="cover-label absolute max-w-none pixelated"
-            :class="{ invisible: isFlying, 'opacity-25': status === 'failed' }"
-          />
-          <p v-if="status === 'failed'" class="relative text-sm text-white/80">{{ error }}</p>
-          <p v-else-if="downloading" class="absolute bottom-3 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded">Downloading</p>
-        </div>
-      </Transition>
-      <Transition name="label">
-        <p
-          v-if="isRunning && downloading"
-          class="absolute top-2 right-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-        >
-          Downloading
-        </p>
-      </Transition>
-      <Transition name="label">
-        <p
-          v-if="isRunning && (speed > 1 || fastHeld) && !rewindAt"
-          class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-        >
-          &gt;&gt;
-        </p>
-      </Transition>
-      <Transition name="label">
-        <p
-          v-if="rewindAt && !isRewindOpen"
-          class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-          data-testid="rewinding"
-        >
-          &lt;&lt; {{ rewindAt.seconds.toFixed(1) }}
-        </p>
-      </Transition>
-      <RewindPanel
-        v-if="rewindAt && isRewindOpen"
-        :position="rewindAt"
-        :is-below="isPortrait && !settings.hideControls"
-        @go="rewind.slideTo($event)"
-        @move="rewind.slideBy($event)"
-        @done="closeRewind()"
-        @cancel="closeRewind({ cancel: true })"
-      />
+          class="absolute inset-0"
+          data-testid="picture-touch"
+          @pointerdown="onGameTouch"
+          @pointermove="onGameTouch"
+          @pointerup="onGameTouch"
+          @pointercancel="onGameTouch"
+          @touchstart.prevent
+        ></div>
+
+        <MouseCursor v-if="isCursorOn" ref="cursor" :width="picture.width" :height="picture.height" :at="trackpad" />
+
+        <!-- the label of the cover fills the square until the game is there, see flight.js -->
+        <Transition name="handover">
+          <div
+            v-if="status === 'starting' || status === 'failed'"
+            class="absolute inset-0 bg-black overflow-hidden flex flex-col items-center justify-center gap-5 p-8 text-center"
+            data-testid="loading"
+          >
+            <img
+              v-if="cover"
+              :src="cover"
+              alt=""
+              class="cover-label absolute max-w-none pixelated"
+              :class="{ invisible: isFlying, 'opacity-25': status === 'failed' }"
+            />
+            <p v-if="status === 'failed'" class="relative text-sm text-white/80">{{ error }}</p>
+            <p v-else-if="downloading" class="absolute bottom-3 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded">Downloading</p>
+          </div>
+        </Transition>
+        <Transition name="label">
+          <p
+            v-if="isRunning && downloading"
+            class="absolute top-2 right-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+          >
+            Downloading
+          </p>
+        </Transition>
+        <Transition name="label">
+          <p
+            v-if="isRunning && !rewindAt && (fastHeld || isSpeedShown)"
+            class="winding absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+            data-testid="winding"
+          >
+            &gt;&gt;
+          </p>
+        </Transition>
+        <Transition name="label">
+          <p
+            v-if="rewindAt && !rewindAt.isReleased && !isRewindOpen"
+            class="winding absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+            data-testid="rewinding"
+          >
+            &lt;&lt; {{ rewindAt.seconds.toFixed(1) }}
+          </p>
+        </Transition>
+      </div>
     </div>
 
     <!-- below the game, or on top of it in landscape -->
@@ -86,17 +80,18 @@
       v-if="!settings.hideControls"
       ref="deck"
       class="[transition:opacity_var(--fade)]"
-      :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !isEditing && !settingsPage }]"
+      :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !editing && !settingsPage }]"
     >
       <TouchControls
         ref="controls"
         :game="cart"
         :is-portrait="isPortrait"
-        :is-editing="isEditing"
+        :is-editing="!!editing"
         :moved="moved"
         :players="settings.touchPlayers"
         :shoulders="shoulders"
         :picture="stage"
+        :picture-at="picture"
         :trackpad="trackpad"
         :trackpad-mode="trackpadMode"
         @swap="isPadAside = !isPadAside"
@@ -106,14 +101,15 @@
         @game-touch="onGameTouch"
       />
       <ControlsEditor
-        v-if="isEditing && controls?.places"
+        v-if="editing === 'controls' && controls?.places"
+        :key="layout"
         :game="cart"
         :places="controls.places"
         :size="controls.size"
         :moved="moved"
         @change="moved = $event"
         @reset="moved = {}"
-        @done="isEditing = false"
+        @done="editing = ''"
       />
     </div>
     <button
@@ -124,6 +120,25 @@
     >
       <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h3v12H3zM10 2h3v12h-3z" /></svg>
     </button>
+
+    <RewindPanel
+      v-if="rewindAt && isRewindOpen"
+      :position="rewindAt"
+      :below="isPortrait && !settings.hideControls ? picture.y + picture.height / 2 : 0"
+      @go="rewind.slideTo($event)"
+      @move="rewind.slideBy($event)"
+      @done="closeRewind()"
+      @cancel="closeRewind({ cancel: true })"
+    />
+    <PictureEditor
+      v-if="editing === 'picture'"
+      v-model:picture="picture"
+      v-model:is-stretchable="isStretchable"
+      :screen="screen"
+      :home="home"
+      @reset="resetPicture"
+      @done="editing = ''"
+    />
 
     <PauseMenu
       v-if="isMenuOpen && !settingsPage && !isRewindOpen"
@@ -157,7 +172,7 @@
       :start-at="menuStart"
     />
     <GameSettings
-      v-if="settingsPage && !isEditing"
+      v-if="settingsPage && !editing"
       :page="settingsPage"
       :game="cart"
       :is-tall="isTall"
@@ -170,7 +185,8 @@
       @open="settingsPage = $event"
       @back="leaveSettingsPage"
       @load="load"
-      @move-controls="isEditing = true"
+      @move-controls="editing = 'controls'"
+      @move-picture="editing = 'picture'"
     />
   </div>
 </template>
@@ -182,6 +198,7 @@ import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
 import GameSettings from "../components/player/GameSettings.vue";
 import MouseCursor from "../components/player/MouseCursor.vue";
+import PictureEditor from "../components/player/PictureEditor.vue";
 import PauseMenu from "../components/player/PauseMenu.vue";
 import RewindPanel from "../components/player/RewindPanel.vue";
 import TouchControls from "../components/player/TouchControls.vue";
@@ -225,7 +242,8 @@ const stage = ref(null);
 const controls = ref(null);
 const deck = ref(null);
 const isMenuOpen = ref(false);
-const isEditing = ref(false);
+// "controls" or "picture" while the player moves them
+const editing = ref("");
 // going back with the slider, from the menu
 const isRewindOpen = ref(false);
 // the page of the settings that is open over the game, empty if none
@@ -262,7 +280,22 @@ const trackpadMode = computed(() => {
   return isPadAside.value ? "off" : "on";
 });
 
-const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(
+const {
+  isPortrait,
+  isTall,
+  layout,
+  screen,
+  side,
+  home,
+  picture,
+  pictureStyle,
+  isStretchable,
+  resetPicture,
+  hasButtons,
+  moved,
+  rootClass,
+  controlsClass,
+} = usePlayLayout(
   root,
   () => props.cart,
   () => trackpadMode.value,
@@ -439,7 +472,7 @@ async function start() {
   isPadAside.value = isStickUsed.value = false;
   isMenuOpen.value = false;
   isRewindOpen.value = false;
-  isEditing.value = false;
+  editing.value = "";
   settingsPage.value = "";
   menuStart.value = "";
   await library.init();
@@ -625,6 +658,16 @@ async function shareScreenshot() {
 // the game stays paused, and is saved like whenever the app is left
 const openPage = () => window.open(page.value, "_system");
 
+// a speed that was chosen is told for a moment, whenever the game goes on
+const isSpeedShown = ref(false);
+let speedTimer = null;
+watch([speed, isMenuOpen], ([times, isPaused]) => {
+  clearTimeout(speedTimer);
+  isSpeedShown.value = times > 1 && !isPaused;
+  if (isSpeedShown.value) speedTimer = setTimeout(() => (isSpeedShown.value = false), 1200);
+});
+onUnmounted(() => clearTimeout(speedTimer));
+
 // ------------------------------------------------------------------ rewind
 
 const shoulders = computed(() => (settings.rewind ? ["rewind", "fast"] : ["fast"]));
@@ -680,6 +723,13 @@ function leaveSettingsPage() {
   from {
     translate: 0 36px;
   }
+}
+/* as soon as the button is let go */
+.winding.label-leave-active {
+  transition: opacity 0.3s ease-out;
+}
+.winding.label-leave-to {
+  scale: none;
 }
 .handover-enter-active {
   transition: opacity var(--fade);

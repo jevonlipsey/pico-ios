@@ -228,6 +228,8 @@ const props = defineProps({
   shoulders: { type: Array, default: () => [] },
   // the element with the game, which those must not cover
   picture: { type: Object, default: null },
+  // changes when it is moved
+  pictureAt: { type: Object, default: null },
   // the cart, which may have settings of its own
   game: { type: String, default: "" },
   // the mouse of the game, see input/Trackpad.js
@@ -630,6 +632,7 @@ const measure = () => {
   space.top = Math.max(0, notch.value.offsetHeight - top);
   releaseAll();
 };
+watch(() => props.pictureAt, measure, { flush: "post" });
 let observer;
 onMounted(() => {
   measure();
