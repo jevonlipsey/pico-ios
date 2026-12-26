@@ -9,6 +9,8 @@ const attempt = (work) => {
 
 export const haptics = {
   impact: (style = ImpactStyle.Light) => attempt(() => Haptics.impact({ style })),
+  // one step of something that is slid through
+  tick: () => attempt(() => Haptics.impact({ style: ImpactStyle.Light })),
   success: () => attempt(() => Haptics.notification({ type: NotificationType.Success })),
   error: () => attempt(() => Haptics.notification({ type: NotificationType.Error })),
 };

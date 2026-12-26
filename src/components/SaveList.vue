@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-2">
+  <TransitionGroup tag="div" name="row" class="stagger relative flex flex-col gap-2" @before-leave="holdPlace">
     <div
       v-for="save in saves"
       :key="save.file"
@@ -8,12 +8,12 @@
     >
       <button
         data-nav
-        class="flex-1 min-w-0 flex items-center gap-3 p-3 text-left rounded-xl active:bg-white/10 transition-colors"
+        class="press press-wide flex-1 min-w-0 flex items-center gap-3 p-3 text-left rounded-xl active:bg-white/10"
         :data-save="save.file"
         @click="$emit('load', save)"
       >
         <div class="w-14 h-14 shrink-0 rounded-lg overflow-hidden bg-indigo-500/20 border border-white/10">
-          <img v-if="pictures[save.file]" :src="pictures[save.file]" alt="" class="w-full h-full pixelated" />
+          <img v-if="pictures[save.file]" :src="pictures[save.file]" alt="" class="appear w-full h-full pixelated" />
         </div>
         <span class="min-w-0">
           <span class="block text-pico-sm font-pico text-white truncate">{{ nameOf(save) }}</span>
@@ -23,7 +23,7 @@
       <button
         data-nav
         aria-label="More"
-        class="w-12 shrink-0 text-white/40 rounded-xl active:bg-white/10"
+        class="press press-small w-12 shrink-0 text-white/40 rounded-xl active:bg-white/10"
         @click="openMenu(save)"
       >
         <svg class="w-5 h-5 mx-auto" viewBox="0 0 20 20" fill="currentColor">
@@ -31,7 +31,7 @@
         </svg>
       </button>
     </div>
-  </div>
+  </TransitionGroup>
 </template>
 
 <script setup>
@@ -41,6 +41,7 @@ import { share } from "../services/share";
 import { storage, SAVES } from "../services/storage";
 import { useDialogs } from "../composables/useDialogs";
 import { useToast } from "../composables/useToast";
+import { holdPlace } from "./ui/lists";
 
 defineProps({ saves: { type: Array, required: true } });
 const emit = defineEmits(["load", "changed"]);

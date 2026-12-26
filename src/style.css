@@ -323,14 +323,151 @@ button:focus:not(:focus-visible) {
   opacity: 0;
 }
 
-.toast-enter-active,
-.toast-leave-active {
-  transition: transform 0.3s var(--ease-fluid), opacity 0.3s ease;
+/*
+ * Lists (TransitionGroup name="row" or "chip", with holdPlace of
+ * components/ui/lists.js): new ones pop in, gone ones fade where they were
+ * while the others close the gap.
+ */
+.row-move,
+.chip-move,
+.press.chip-move {
+  transition: transform var(--move);
 }
-.toast-enter-from,
-.toast-leave-to {
+.row-enter-active,
+.chip-enter-active {
+  transition:
+    transform var(--pop),
+    opacity var(--fade);
+}
+.row-leave-active,
+.chip-leave-active {
+  position: absolute;
+  pointer-events: none;
+  /* faint right away, what closes the gap moves over it */
+  transition:
+    transform var(--out),
+    opacity 0.12s ease-out;
+}
+.row-enter-from,
+.row-leave-to {
   opacity: 0;
-  transform: translate(-50%, -150%);
+  transform: scale(0.94);
+}
+.chip-enter-from,
+.chip-leave-to {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+/*
+ * The contents of a screen that was just opened come in one after another, see
+ * useArrival. All of it is there after about 100 ms.
+ */
+.arrive .stagger > * {
+  animation: arrive var(--move) backwards;
+}
+.arrive .stagger > :nth-child(2) {
+  animation-delay: 20ms;
+}
+.arrive .stagger > :nth-child(3) {
+  animation-delay: 40ms;
+}
+.arrive .stagger > :nth-child(4) {
+  animation-delay: 60ms;
+}
+.arrive .stagger > :nth-child(5) {
+  animation-delay: 80ms;
+}
+.arrive .stagger > :nth-child(n + 6) {
+  animation-delay: 100ms;
+}
+/* what was waited for, instead of popping in */
+.appear {
+  animation: appear var(--move);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* a whole screen that comes over another one */
+.page-over-enter-active {
+  transition:
+    transform var(--move),
+    opacity var(--fade);
+}
+.page-over-leave-active {
+  pointer-events: none;
+  transition:
+    transform var(--out),
+    opacity var(--out);
+}
+.page-over-enter-from,
+.page-over-leave-to {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+/*
+ * Sliders. The range input does everything, only its looks are its own. --fill
+ * is kept up by utils/ranges.js.
+ */
+@layer base {
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 28px;
+    background: transparent;
+    --fill: 0;
+  }
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  /* up to the middle of the thumb */
+  background: linear-gradient(90deg, #a855f7 calc(11px + (100% - 22px) * var(--fill)), rgb(255 255 255 / 0.14) 0);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  transition: transform var(--press);
+}
+input[type="range"][data-held]::-webkit-slider-thumb,
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.3);
+  transition: transform 0.12s ease-out;
+}
+input[type="range"]:disabled {
+  opacity: 0.5;
+}
+
+/* switches: the knob stretches while pressed, and slides over on a spring */
+.switch-knob {
+  transform-origin: left;
+  transition:
+    translate var(--pop),
+    transform-origin var(--pop),
+    scale var(--press);
+}
+[aria-checked="true"] .switch-knob {
+  translate: 1.25rem 0;
+  transform-origin: right;
+}
+button:active:not(:disabled) .switch-knob,
+button[data-pressed] .switch-knob {
+  scale: 1.25 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -339,5 +476,27 @@ button:focus:not(:focus-visible) {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  /* no waiting for one after another */
+  .arrive .stagger > * {
+    animation: none;
+  }
+  .page-over-enter-active,
+  .page-over-leave-active,
+  .row-enter-active,
+  .row-leave-active,
+  .chip-enter-active,
+  .chip-leave-active,
+  .appear {
+    transition-duration: 0.15s !important;
+    animation-duration: 0.15s !important;
+  }
+  .page-over-enter-from,
+  .page-over-leave-to,
+  .row-enter-from,
+  .row-leave-to,
+  .chip-enter-from,
+  .chip-leave-to {
+    transform: none;
   }
 }
