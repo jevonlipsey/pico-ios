@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 40_000,
   expect: { timeout: 10_000 },
   reporter: "list",
-  outputDir: "node_modules/.cache/playwright",
+  outputDir: `node_modules/.cache/playwright-${PORT}`,
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
