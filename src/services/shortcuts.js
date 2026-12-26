@@ -4,15 +4,23 @@ import { isIos, Pocket8 } from "./native";
 
 const COUNT = 3;
 
-/** The games played last, for the menu of the app's icon on the home screen. */
+/**
+ * The games played last, for the menu of the app's icon on the home screen and
+ * the widget. The widget copies the cover from the cart file itself.
+ */
 export const recentGames = (games) =>
   games
     .filter((game) => game.lastPlayed)
     .sort((a, b) => b.lastPlayed - a.lastPlayed)
     .slice(0, COUNT)
-    .map((game) => ({ title: game.name, url: linkToContinue(game) }));
+    .map((game) => ({
+      title: game.name,
+      url: linkToContinue(game),
+      cart: game.cover ? game.id : null,
+      changed: game.mtime,
+    }));
 
-/** Keeps that menu up to date. iOS remembers it while the app is closed. */
+/** Keeps both up to date. iOS remembers them while the app is closed. */
 export function setUpShortcuts() {
   if (!isIos) return;
   let shown = null;

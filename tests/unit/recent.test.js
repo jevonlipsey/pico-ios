@@ -31,6 +31,14 @@ it("offers the last three games on the home screen", () => {
   expect(parseLink(items[0].url)).toEqual({ cart: "b & c.p8", resume: true });
 });
 
+it("tells the widget which cart has a cover", () => {
+  const items = recentGames([
+    { id: "a.p8.png", name: "A", cover: "capacitor://a", mtime: 5, lastPlayed: 2 },
+    { id: "b.p8", name: "B", cover: null, mtime: 6, lastPlayed: 1 },
+  ]);
+  expect(items.map((i) => [i.cart, i.changed])).toEqual([["a.p8.png", 5], [null, 6]]);
+});
+
 it("starter games are complete", () => {
   for (const game of STARTERS) {
     expect(isBbsId(game.id) && /-\d+$/.test(game.id)).toBe(true);
