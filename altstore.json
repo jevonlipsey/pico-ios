@@ -17,6 +17,15 @@
       "tintColor": "#8e2de2",
       "versions": [
         {
+          "version": "2.0.1",
+          "buildVersion": "17",
+          "date": "2026-12-26",
+          "localizedDescription": "v2.0.1: More ways to play, and fixes.\n\n• Play PICO-8 games from itch.io and other web pages\n• All game settings in the pause menu\n• Button opacity and game volume\n• Tap to click in mouse games\n• Open and continue games with Siri and Shortcuts\n• Fixed: importing a cart could replace a different one\n• Better support for LiveContainer",
+          "downloadURL": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.1/pocket8.ipa",
+          "size": 5035627,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.0.0",
           "buildVersion": "16",
           "date": "2026-12-23",
