@@ -4,6 +4,8 @@ import { App } from "@capacitor/app";
 import { library } from "../library/library";
 import { parseLink } from "../services/deepLinks";
 import { picker } from "../services/picker";
+import { isKnownSite } from "../services/webAddress";
+import { useDialogs } from "./useDialogs";
 import { useGameActions } from "./useGameActions";
 import { useImport } from "./useImport";
 import { useToast } from "./useToast";
@@ -14,7 +16,8 @@ const LAUNCHED = "pico_launch_url";
 export function useIncomingLinks() {
   const router = useRouter();
   const { play, resume } = useGameActions();
-  const { addFromBbs, importFiles } = useImport();
+  const { addFromLink, importFiles } = useImport();
+  const { confirm } = useDialogs();
   const { showToast } = useToast();
   let last = { url: "", time: 0 };
   let listener;
@@ -30,7 +33,7 @@ export function useIncomingLinks() {
       await router.isReady();
       await library.init();
       let id = null;
-      if (link.bbsId) id = await addFromBbs(link.bbsId);
+      if (link.bbsId || (link.web && (await isWanted(link.web)))) id = await addFromLink(link);
       if (link.file) [id] = await importFiles(await picker.opened(link.file));
       if (link.cart) {
         id = library.find(link.cart)?.id;
@@ -41,6 +44,12 @@ export function useIncomingLinks() {
       console.error("[links] could not open", url, e);
       showToast("This link could not be opened");
     }
+  }
+
+  /** Whoever made the link chose the site, so unknown ones are named first. */
+  async function isWanted(address) {
+    if (isKnownSite(address) || library.findSource(address)) return true;
+    return confirm({ title: `Get a game from ${new URL(address).hostname}?`, action: "Get" });
   }
 
   onMounted(async () => {

@@ -5,6 +5,36 @@ const PALETTE = [
   "be1250", "ff6c24", "a8e72e", "00b543", "065ab5", "754665", "ff6e59", "ff9d81",
 ].map((c) => [0, 2, 4].map((i) => parseInt(c.substr(i, 2), 16)));
 
+const LABEL = 128;
+
+/** The nearest PICO-8 colour of every pixel of a 128x128 RGBA picture. */
+export function toLabel(rgba) {
+  const label = new Uint8Array(LABEL * LABEL);
+  for (let i = 0; i < label.length; i++) {
+    let best = Infinity;
+    PALETTE.forEach(([r, g, b], color) => {
+      const distance = (rgba[i * 4] - r) ** 2 + (rgba[i * 4 + 1] - g) ** 2 + (rgba[i * 4 + 2] - b) ** 2;
+      if (distance < best) {
+        best = distance;
+        label[i] = color;
+      }
+    });
+  }
+  return label;
+}
+
+/** A label from any picture the browser can show, cropped to its middle. */
+export async function labelFromImage(bytes) {
+  const image = await createImageBitmap(new Blob([bytes]));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = LABEL;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const side = Math.min(image.width, image.height);
+  context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, LABEL, LABEL);
+  image.close();
+  return toLabel(context.getImageData(0, 0, LABEL, LABEL).data);
+}
+
 const WIDTH = 160;
 const HEIGHT = 205;
 

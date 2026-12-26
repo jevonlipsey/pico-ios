@@ -2,7 +2,8 @@ import { unzipSync } from "fflate";
 import { inspectCart, readCart } from "../cart/inspect";
 import { CartError, writeCartPng } from "../cart/rom";
 import { drawCart } from "../cart/picture";
-import { folderOf, importName } from "./names";
+import { folderOf, importName, numbered, stemOf } from "./names";
+import { sameBytes } from "../utils/bytes";
 
 const isZip = (b) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 3 && b[3] === 4;
 const MAX_UNPACKED = 64 * 1024 * 1024;
@@ -55,7 +56,7 @@ const safeFolder = (path) =>
  * @returns {{carts: {id, bytes, info}[], errors: {name, message}[]}}
  */
 export function prepareImport(files) {
-  const carts = new Map();
+  const carts = [];
   const errors = [];
 
   const visit = (file, depth) => {
@@ -63,9 +64,9 @@ export function prepareImport(files) {
       if (isZip(file.bytes)) {
         if (depth > 1) return;
         const inside = unzip(file);
-        const before = carts.size + errors.length;
+        const before = carts.length + errors.length;
         inside.forEach((f) => visit(f, depth + 1));
-        if (carts.size + errors.length === before) {
+        if (carts.length + errors.length === before) {
           throw new CartError("There are no .p8.png or .p8 carts in this zip.");
         }
         return;
@@ -79,8 +80,8 @@ export function prepareImport(files) {
         : writeCartPng(cart.rom, drawCart(cart.label), cart.version || undefined);
       const folder = depth ? safeFolder(file.name) : "";
       const name = importName(file.name, info.title, hashOf(cart.rom));
-      const id = folder ? `${folder}/${name}` : name;
-      carts.set(id, { id, bytes, info });
+      const original = file.name.split("/").pop().toLowerCase().replace(/(\.p8)?(\.png)?$/, "");
+      carts.push({ id: folder ? `${folder}/${name}` : name, original, bytes, info });
     } catch (e) {
       if (file.optional && !/\.p8(\.png)?$/i.test(file.name)) return;
       if (!(e instanceof CartError)) console.error("[import]", file.name, e);
@@ -92,5 +93,44 @@ export function prepareImport(files) {
   };
 
   files.forEach((file) => visit(file, 0));
-  return { carts: [...carts.values()], errors };
+  return { carts: separate(keepLoaded(carts)), errors };
+}
+
+/** A name that says nothing still has to stay if another cart loads it. */
+function keepLoaded(carts) {
+  const loaded = new Set(
+    carts.flatMap((c) => (c.info.refs || []).map((ref) => ref.toLowerCase().replace(/\.p8(\.png)?$/, ""))),
+  );
+  return carts.map(({ original, ...cart }) => {
+    if (stemOf(cart.id) === original || !loaded.has(original)) return cart;
+    const folder = folderOf(cart.id);
+    return { ...cart, id: `${folder ? `${folder}/` : ""}${original}.p8.png` };
+  });
+}
+
+/** Two different files of one import with the same name both stay. */
+function separate(carts) {
+  const byId = new Map();
+  for (const cart of carts) {
+    let id = cart.id;
+    for (let n = 2; byId.has(id) && !sameBytes(byId.get(id).bytes, cart.bytes); n++) id = numbered(cart.id, n);
+    byId.set(id, { ...cart, id });
+  }
+  return [...byId.values()];
+}
+
+/**
+ * The carts of a web export. Several keep their names, in a folder named after
+ * the page, because they load each other by them. The first one starts.
+ *
+ * @param {{name: string, rom: Uint8Array}[]} roms
+ * @param {string} name of the page
+ */
+export function prepareExport(roms, name, label) {
+  const picture = drawCart(label);
+  return roms.map(({ name: own, rom }) => {
+    const bytes = writeCartPng(rom, picture);
+    const id = roms.length === 1 ? `${name}.p8.png` : `${name}/${own.replace(/(\.p8)?(\.png)?$/, ".p8.png")}`;
+    return { id, bytes, info: inspectCart(readCart(bytes)) };
+  });
 }

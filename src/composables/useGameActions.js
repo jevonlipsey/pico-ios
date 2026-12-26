@@ -2,7 +2,7 @@ import { useRouter } from "vue-router";
 import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
-import { linkTo } from "../services/deepLinks";
+import { linkTo, pageOf } from "../services/deepLinks";
 import { share } from "../services/share";
 import { states } from "../saves/states";
 import { useSettingsStore } from "../stores/settings";
@@ -75,6 +75,7 @@ export function useGameActions() {
         { label: "Rename", value: "rename" },
         { label: "Share cart", value: "share" },
         { label: "Copy link", value: "link", hint: "for shortcuts" },
+        pageOf(game) && { label: "Open its page", value: "page" },
         { label: "Delete", value: "delete", danger: true },
       ].filter(Boolean),
     });
@@ -89,6 +90,8 @@ export function useGameActions() {
         await share.text(linkTo(game));
         showToast("Link copied");
       }
+      // in the system browser, so its author gets the visit
+      if (action === "page") window.open(pageOf(game), "_system");
       if (action === "delete") await remove(game);
     } catch (e) {
       console.error("[library] action failed", action, e);

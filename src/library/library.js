@@ -2,10 +2,23 @@ import { Capacitor } from "@capacitor/core";
 import { storage, CARTS } from "../services/storage";
 import { bbs, isBbsId } from "../services/bbs";
 import { inspectCart, readCart } from "../cart/inspect";
+import { CartError } from "../cart/rom";
+import { fetchGame } from "../services/web";
 import { sameBytes } from "../utils/bytes";
-import { prepareImport } from "./importer";
+import { prepareExport, prepareImport } from "./importer";
+import { isNewVersion } from "./versions";
 import { allParts, groupCarts } from "./parts";
-import { capitalized, folderOf, isCartFile, legacyName, nameFromFile, stemOf, withoutRevision } from "./names";
+import {
+  capitalized,
+  folderOf,
+  isCartFile,
+  legacyName,
+  nameFromFile,
+  numbered,
+  pageName,
+  stemOf,
+  withoutRevision,
+} from "./names";
 
 const METADATA_FILE = "library.json";
 const INDEX_FILE = "library_index.json";
@@ -14,6 +27,21 @@ const SKIPPED_FOLDERS = new Set(["__MACOSX", "Cache", "Images", "Saves"]);
 
 const cartPath = (id) => `${CARTS}/${id}`;
 
+/** New carts that load each other, directly or through others. An export is one game. */
+function connected(carts, isOne) {
+  if (isOne) return [carts];
+  const reach = new Map(carts.map((c) => [c.id, new Set([c.id, ...allParts(c, carts)])]));
+  let groups = [];
+  for (const ids of reach.values()) {
+    const touching = groups.filter((group) => [...ids].some((id) => group.has(id)));
+    groups = groups.filter((group) => !touching.includes(group));
+    groups.push(new Set([...ids, ...touching.flatMap((group) => [...group])]));
+  }
+  return groups.map((group) => carts.filter((c) => group.has(c.id)));
+}
+
+const mainOf = (carts) => carts.find((c) => c.id === groupCarts(carts)[0].main);
+
 /*
  * The carts on the device.
  *
@@ -21,7 +49,8 @@ const cartPath = (id) => `${CARTS}/${id}`;
  * file name as id. Two files are kept next to the folder:
  *
  * - library.json: what the user did, per id: name, favourite, play counts,
- *   and for multicart games the ids of the parts (subCarts). Must not be lost.
+ *   for multicart games the ids of the parts (subCarts), and for games from
+ *   the web the page (source). Must not be lost.
  * - library_index.json: the last scan plus what inspectCart found in each
  *   file, so starting up does not read every cart. Safe to delete.
  */
@@ -117,11 +146,13 @@ export class Library {
     const { title, author, devkit } = file.info || {};
     // old BBS carts are named with a number, their title says more
     const isNumber = /^\d+$/.test(stemOf(file.id));
+    // the folder a web game was put in is not one the user made
+    const folder = folderOf(file.id);
     return {
       id: file.id,
       name: meta.displayName || meta.title || (isNumber && capitalized(title)) || nameFromFile(file.id),
       author: meta.author || author || "",
-      folder: folderOf(file.id),
+      folder: meta.source && meta.subCarts?.length ? folderOf(folder) : folder,
       cover: this.coverOf(file.id),
       mtime: file.mtime,
       lastPlayed: meta.lastPlayed || 0,
@@ -129,6 +160,7 @@ export class Library {
       isFavorite: !!meta.isFavorite,
       parts: (meta.subCarts || []).filter((id) => this.files.has(id)),
       bbsId: meta.bbsId || null,
+      source: meta.source || null,
       devkit: !!devkit,
     };
   }
@@ -273,7 +305,8 @@ export class Library {
     let dropped = false;
     for (const [id, meta] of Object.entries(this.metadata)) {
       const info = this.files.get(id)?.info;
-      if (meta.subCarts?.length && info && !info.problem && !info.usesLoad) {
+      // a web page says what its game consists of
+      if (!meta.source && meta.subCarts?.length && info && !info.problem && !info.usesLoad) {
         delete meta.subCarts;
         dropped = true;
       }
@@ -291,7 +324,19 @@ export class Library {
   async import(files) {
     await this.init();
     const { carts, errors } = prepareImport(files);
+    return this.add(carts, errors);
+  }
+
+  /**
+   * Stores new carts and connects them.
+   * @param {{source: string, title?: string, author?: string, isExport?: boolean}} [page]
+   *   where they come from. The first cart of an export is the start
+   */
+  add(carts, errors, page) {
     return this.exclusive(async () => {
+      const main = page && (page.isExport ? carts[0] : mainOf(carts));
+      await this.findNames(carts, page);
+
       const added = new Set();
       const known = new Set();
       for (const cart of carts) {
@@ -305,6 +350,7 @@ export class Library {
       }
 
       const stored = carts.map((c) => c.id).filter((id) => added.has(id) || known.has(id));
+      if (main && stored.includes(main.id)) this.rememberPage(main.id, stored, page);
       const mains = this.linkParts(stored);
       await this.saveMetadata();
       await this.saveIndex();
@@ -313,8 +359,109 @@ export class Library {
         added: mains.filter((id) => added.has(id) || this.partsOf(id).some((p) => added.has(p))),
         known: mains.filter((id) => known.has(id) && !this.partsOf(id).some((p) => added.has(p))),
         errors,
+        ...(main && stored.includes(main.id) && { main: main.id }),
       };
     });
+  }
+
+  rememberPage(main, stored, { source, title, author, isExport }) {
+    const meta = {
+      playCount: 0,
+      lastPlayed: 0,
+      ...this.metadata[main],
+      source,
+      ...(title && { title }),
+      ...(author && { author }),
+    };
+    this.metadata[main] = meta;
+    // all carts of an export belong to it, however its code names them
+    if (isExport && stored.length > 1) {
+      meta.subCarts = stored.filter((id) => id !== main);
+      for (const id of meta.subCarts) if (this.metadata[id]) delete this.metadata[id].subCarts;
+    }
+  }
+
+  /**
+   * Renames new carts that would replace another game. Carts that load each
+   * other move together, into a folder, so they still find each other.
+   */
+  async findNames(carts, page) {
+    const taken = new Set();
+    for (const group of connected(carts, page?.isExport)) {
+      const start = mainOf(group);
+      const original = group.map((cart) => cart.id);
+      const folder = folderOf(start.id);
+      const inFolder = folder && original.every((id) => id.startsWith(`${folder}/`));
+      const renamed = (n) => {
+        if (group.length === 1) return [numbered(original[0], n)];
+        const base = inFolder ? folder : start.id.replace(/\.p8(\.png)?$/i, "");
+        const under = folder ? `${folder}/` : "";
+        return original.map((id) => `${base}_${n}/${id.startsWith(under) ? id.slice(under.length) : stemOf(id) + ".p8.png"}`);
+      };
+      let ids = original;
+      for (let n = 2; ids.some((id) => taken.has(id)) || !(await this.fits(group, ids, start, page)); n++) {
+        ids = renamed(n);
+      }
+      group.forEach((cart, i) => {
+        cart.id = ids[i];
+        taken.add(cart.id);
+      });
+    }
+  }
+
+  /** Whether carts can be stored under these ids without losing a game. See versions.js. */
+  async fits(group, ids, start, page) {
+    const main = ids[group.indexOf(start)];
+    // parts of the game that is being replaced, which no other game uses
+    let own = new Set();
+    const isFree = async (cart, id) => {
+      if (!(await storage.exists(cartPath(id)))) return true;
+      const old = await storage.readBytes(cartPath(id));
+      if (sameBytes(old, cart.bytes) || own.has(id)) return true;
+      return (page && this.metadata[id]?.source === page.source) || isNewVersion(old, cart.bytes);
+    };
+    if (!(await isFree(start, main))) return false;
+    if (await storage.exists(cartPath(main))) {
+      const others = Object.entries(this.metadata).filter(([id]) => id !== main && this.files.has(id));
+      const shared = new Set(others.flatMap(([, meta]) => meta.subCarts || []));
+      own = new Set(this.partsOf(main).filter((id) => !shared.has(id)));
+    }
+    for (const [i, cart] of group.entries()) if (!(await isFree(cart, ids[i]))) return false;
+    return true;
+  }
+
+  /** The game of a web page that is here, with all its parts. */
+  findSource(source) {
+    return (
+      Object.keys(this.metadata).find(
+        (id) =>
+          this.metadata[id].source === source &&
+          this.files.has(id) &&
+          this.partsOf(id).every((part) => this.files.has(part)),
+      ) || null
+    );
+  }
+
+  /** Gets the game of a web address, from the device if it is already here. Returns its id. */
+  async addFromWeb(source) {
+    await this.init();
+    const here = this.findSource(source);
+    if (here && (await this.checkCart(here))) return here;
+
+    const game = await fetchGame(source);
+    if (game.bbsId) return this.addFromBbs(game.bbsId);
+    const { carts, errors } = game.files
+      ? prepareImport(game.files)
+      : { carts: prepareExport(game.carts, pageName(source), game.label), errors: [] };
+    if (!carts.length) throw new CartError(errors[0]?.message || "There is no cart in this file.");
+    const { main } = await this.add(carts, errors, {
+      source,
+      title: game.title,
+      author: game.author,
+      isExport: !!game.carts,
+    });
+    if (!main) throw new Error("the game could not be saved");
+    return main;
   }
 
   partsOf(id) {
@@ -325,6 +472,9 @@ export class Library {
     if (this.files.has(id)) {
       const old = await storage.readBytes(cartPath(id)).catch(() => null);
       if (old && sameBytes(old, bytes)) return "same";
+    } else if (this.metadata[id] && !(await storage.exists(cartPath(id)))) {
+      // a cart was deleted outside the app. what it was called is not for this one
+      for (const key of ["displayName", "title", "author", "bbsId", "source"]) delete this.metadata[id][key];
     }
     await storage.writeBytes(cartPath(id), bytes);
     const entry = await storage.stat(cartPath(id));
@@ -350,9 +500,12 @@ export class Library {
     }
 
     const mains = [];
-    for (const { main, parts } of groupCarts(all.filter((f) => related.has(f.id)))) {
+    const isStart = (id) => !!(this.metadata[id]?.source && this.metadata[id].subCarts);
+    for (const { main, parts } of groupCarts(all.filter((f) => related.has(f.id)), isStart)) {
       this.metadata[main] = { playCount: 0, lastPlayed: 0, ...this.metadata[main] };
-      if (parts.length) this.metadata[main].subCarts = parts;
+      // the parts a web page named stay, even if no code gives them away
+      if (isStart(main)) this.metadata[main].subCarts = [...new Set([...this.metadata[main].subCarts, ...parts])];
+      else if (parts.length) this.metadata[main].subCarts = parts;
       else if (!this.files.get(main).info.usesLoad) delete this.metadata[main].subCarts;
       for (const part of parts) if (this.metadata[part]) delete this.metadata[part].subCarts;
       if (ids.includes(main) || parts.some((id) => ids.includes(id))) mains.push(main);

@@ -1,11 +1,10 @@
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { fromBase64, toBase64 } from "../utils/bytes";
 import { readCart } from "../cart/inspect";
+import { get } from "./request";
 
 const CARTS = "https://carts.lexaloffle.com";
 const SITE = "https://www.lexaloffle.com";
-const TIMEOUT = 20000;
 
 // carts that games load by themselves are kept here, so a multicart game that
 // was played once also works offline. not shown to the user
@@ -14,27 +13,6 @@ const cache = { directory: Directory.Library, folder: "bbs" };
 /** "celeste_classic_2-5", or just digits for the oldest carts. */
 export const isBbsId = (id) => /^[a-z0-9_]{1,64}(-\d{1,5})?$/i.test(id);
 const isExact = (id) => /-\d+$/.test(id) || /^\d+$/.test(id);
-
-async function get(url, type) {
-  if (Capacitor.isNativePlatform()) {
-    const response = await CapacitorHttp.get({
-      url,
-      responseType: type === "bytes" ? "arraybuffer" : "text",
-      connectTimeout: TIMEOUT,
-      readTimeout: TIMEOUT,
-    });
-    if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-    return type === "bytes" ? fromBase64(response.data) : String(response.data);
-  }
-  // in development vite forwards /bbs, which does not allow other origins
-  const response = await fetch(url.replace(SITE, ""), {
-    signal: AbortSignal.timeout(TIMEOUT),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return type === "bytes"
-    ? new Uint8Array(await response.arrayBuffer())
-    : response.text();
-}
 
 const cached = async (name, encoding) => {
   try {

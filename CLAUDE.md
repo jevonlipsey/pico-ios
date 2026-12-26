@@ -31,13 +31,13 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | --- | --- |
 | `public/engine/` | `pico8.js` (the engine), `frame.js` (`window.P8`, everything that touches engine internals), `index.html` (the iframe) |
 | `src/engine/` | `launch.js` decides what a cart needs, `EngineSession.js` is one run of one game, `useGame.js` ties it to a view (saves, speed, lifecycle), `crt.js` is the screen effect |
-| `src/cart/` | Reads and writes carts: PNG, both code compressions, P8SCII, `.p8` text. `inspect.js` finds title, author and `load()` calls |
-| `src/library/` | `library.js` (files and metadata), `importer.js` (files, zips), `parts.js` (which carts belong together), `names.js` |
+| `src/cart/` | Reads and writes carts: PNG, both code compressions, P8SCII, `.p8` text. `inspect.js` finds title, author and `load()` calls. `webExport.js` finds games in web pages |
+| `src/library/` | `library.js` (files and metadata), `importer.js` (files, zips, exports), `parts.js` (which carts belong together), `versions.js` (when an import replaces a cart), `names.js` |
 | `src/saves/` | Save states, their file format, and the copy of `cartdata` |
 | `src/sync/` | Sync through a folder. `Sync.js` is the algorithm, `folder.js` the native side |
 | `src/nearby/` | Playing together: `HostRoom`, `GuestSeat`, their messages, and `transport.js` (native on iOS, `tabs.js` in the browser) |
 | `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places) |
-| `src/services/` | Storage, BBS, deep links, pickers, share, backup |
+| `src/services/` | Storage, BBS, games from the web (`web.js`), deep links, pickers, share, backup |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
 | `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
 | `scripts/`, `docs/` | AltStore PAL source, how to release, how frontends start games |
@@ -69,6 +69,9 @@ All in `Documents`, visible in the Files app. Go through `services/storage.js`.
 - `Saves/cartdata/`: copy of what games save themselves. The engine's own copy is in IndexedDB, which iOS may clear. The newer one wins when a game starts.
 - Settings are in `localStorage`, `pico_*`.
 
+### Importing over a cart
+A different cart with the name of one that is here only replaces it if `versions.js` sees a new version of it. Otherwise it gets its own name, or a folder with the carts it loads.
+
 ### Multicart games
 Carts are grouped by the `load()` calls in their code, not by similar names. A part can belong to several games. Names are looked up like PICO-8 does, from the folder of the cart that was started.
 
@@ -79,7 +82,9 @@ The user picks a folder in iCloud Drive (or any other provider), which needs no 
 Players are 0 to 7 in the code. `settings.touchPlayers`, `keyboardPlayer` and `gamepadPlayer` say who uses what on this device. With other devices, only the host runs the game: guests get its picture (30 per second, about 1 to 3 KB) and send buttons, so every cart works. Sound is not sent. Two browser tabs can play together, which is how it is tested. `NearbySession.swift` also compiles on macOS, to try the real networking with two processes. It only reaches devices nearby: playing over the internet would need a server or Game Center.
 
 ### Links
-`pocket8://play?id=<bbs id>` and `pocket8://play?cart=<library id>` (with `&continue=1` from its autosave, used by the menu of the app's icon), and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them.
+`pocket8://play?id=<bbs id>`, `pocket8://play?cart=<library id>` (with `&continue=1` from its autosave, used by the menu of the app's icon), `pocket8://play?url=<https address>`, and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them, and `webAddress.js` refuses addresses of this device or its network. Sites other than itch.io and the BBS are asked about first.
+
+Pasted and dropped addresses work too. `web.js` reads the cart data from the script of a web export (never running it), from an itch.io page via its frame, from a BBS thread (a `tid` or numeric `pid` is not a cart id), or takes a cart file. The library keeps the page as `source` in `library.json`, so a link is only downloaded once. The first cart of an export starts, whatever its code suggests. `npm run dev` fetches other sites through `/__web` (`vite.config.js`).
 
 ## Cautions
 
