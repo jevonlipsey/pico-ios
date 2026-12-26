@@ -83,8 +83,9 @@ class Ghost {
    * @param {DOMRect} square where the game is
    * @param {string} id its cart
    * @param {string|null} cover
+   * @param {string|null} face only its label, if there is a picture of that
    */
-  constructor(square, id, cover) {
+  constructor(square, id, cover, face = null) {
     this.id = id;
     this.square = square;
     const k = (this.k = square.width / CART.label);
@@ -94,7 +95,8 @@ class Ghost {
     this.el.dataset.flight = "";
     this.el.setAttribute("aria-hidden", "true");
     this.plastic = cover ? picture(cover, "left:0;top:0;width:100%;height:100%", this.el) : null;
-    this.label = label(cover, square.width, this.el, `left:${CART.x * k}px;top:${CART.y * k}px`);
+    this.label = label(face ? null : cover, square.width, this.el, `left:${CART.x * k}px;top:${CART.y * k}px`);
+    if (face) picture(face, "inset:0;width:100%;height:100%;image-rendering:pixelated", this.label);
     this.path = [{ values: this.atSquare(), speeds: [0, 0, 0] }];
     this.animation = null;
     this.card = null;
@@ -111,6 +113,12 @@ class Ghost {
   atCard(rect) {
     const fit = Math.max(rect.width / CART.width, rect.height / CART.height);
     return [rect.x + (rect.width - CART.width * fit) / 2, rect.y + (rect.height - CART.height * fit) / 2, fit / this.k];
+  }
+
+  /** The same place as a picture of only the label. */
+  atFace(rect) {
+    const fit = rect.width / CART.label;
+    return [rect.x - CART.x * fit, rect.y - CART.y * fit, fit / this.k];
   }
 
   get now() {
@@ -167,6 +175,12 @@ let current = null;
 let origin = null;
 
 const find = (root, id) => root.querySelector(`[data-game="${CSS.escape(id)}"]`);
+/** The picture of a game may be stretched, a cover never is. */
+function squareIn(stage) {
+  const { x, y, width, height } = stage.getBoundingClientRect();
+  const side = Math.min(width, height);
+  return new DOMRect(x + (width - side) / 2, y + (height - side) / 2, side, side);
+}
 /** Null if it cannot be seen, for example scrolled away. */
 function visibleRect(el) {
   if (!el) return null;
@@ -183,6 +197,11 @@ export const flight = {
     origin = rect ? { id, card, rect, at: performance.now() } : null;
   },
 
+  /** The same for a game that was only added now, from where its label was seen. */
+  fromFace(id, face, rect) {
+    origin = rect?.width ? { id, face, rect, at: performance.now() } : null;
+  },
+
   /**
    * To the game's square: from its card, or gently from the middle.
    * @param {Element} stage the square
@@ -193,9 +212,12 @@ export const flight = {
     origin = null;
     current?.remove();
     if (isCalm() || (!cover && !from)) return null;
-    const ghost = (current = new Ghost(stage.getBoundingClientRect(), id, cover));
+    const ghost = (current = new Ghost(squareIn(stage), id, cover, from?.face));
     const there = ghost.atSquare();
-    if (from) {
+    if (from?.face) {
+      ghost.place(ghost.atFace(from.rect));
+      if (ghost.plastic) fade(ghost.plastic, 0, 0);
+    } else if (from) {
       ghost.hide(from.card);
       ghost.place(ghost.atCard(from.rect));
       // the name on the card, which the flying cover leaves behind
@@ -254,7 +276,7 @@ export const flight = {
     } else {
       ghost?.remove();
       if (!cover && !last) return;
-      ghost = current = new Ghost(stage.getBoundingClientRect(), id, cover);
+      ghost = current = new Ghost(squareIn(stage), id, cover);
       ghost.place(ghost.atSquare());
       if (ghost.plastic) fade(ghost.plastic, 0, 0);
       if (last) {

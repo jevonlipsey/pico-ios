@@ -1,10 +1,10 @@
 <template>
-  <section v-if="games.length" class="mb-10 mx-auto max-w-2xl" data-testid="starters">
+  <section v-if="games.length" class="mb-10 mx-auto max-w-2xl low:max-w-4xl" data-testid="starters">
     <div class="text-center mb-6">
       <h2 class="font-pico font-pico-center text-pico text-white">{{ isEmpty ? "No games yet" : "More free games" }}</h2>
       <p class="mt-2 text-sm text-white/50">{{ isEmpty ? "Here are some free ones. Tap to play." : "Tap to download and play." }}</p>
     </div>
-    <div class="grid grid-cols-3 gap-4 sm:gap-6" data-nav-list>
+    <div class="grid grid-cols-3 low:grid-cols-5 gap-4 sm:gap-6" data-nav-list>
       <button
         v-for="(game, index) in games"
         :key="game.id"
@@ -15,9 +15,9 @@
         :aria-busy="loading === game.id"
         class="press min-w-0 self-start rounded-2xl text-left"
         :class="{ 'opacity-40': loading && loading !== game.id }"
-        @click="start(game)"
+        @click="start(game, $event)"
       >
-        <span class="relative block aspect-square rounded-2xl overflow-hidden border border-white/10 shadow-lg">
+        <span data-face class="relative block aspect-square rounded-2xl overflow-hidden border border-white/10 shadow-lg">
           <img
             :src="game.cover"
             alt=""
@@ -47,11 +47,12 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useGameActions } from "../../composables/useGameActions";
 import { useImport } from "../../composables/useImport";
 import { library } from "../../library/library";
 import { LICENSE, STARTERS } from "../../library/starters";
+import { flight } from "../../motion/flight";
 import { useLibraryStore } from "../../stores/library";
 import { useSettingsStore } from "../../stores/settings";
 
@@ -70,14 +71,27 @@ const games = computed(() => {
 
 const loading = ref("");
 const loaded = reactive(new Set());
-async function start({ id, name, author }) {
+// where the picture of the one that was tapped is, until the list changes
+let picture = null;
+let rect = null;
+const measure = () => picture?.isConnected && (rect = picture.getBoundingClientRect());
+watch(() => store.all.length, measure, { flush: "sync" });
+
+async function start({ id, name, author, cover }, e) {
   if (loading.value) return;
   loading.value = id;
+  picture = e.currentTarget.querySelector("[data-face]");
+  rect = null;
   try {
     const added = await addFromBbs(id, { title: name, author });
-    if (added) await play(added);
+    if (!added) return;
+    await library.loadWebCover(added).catch(() => {});
+    measure();
+    flight.fromFace(added, cover, rect);
+    await play(added, { isFlying: true });
   } finally {
     loading.value = "";
+    picture = null;
   }
 }
 </script>
