@@ -40,4 +40,15 @@ Choosing the bookmark on a game's page opens it in Pocket8.
 
 ## Inside LiveContainer
 
-iOS does not know `pocket8://` there, so Safari says that the address is invalid. Copy the link of the page and use **Paste** in Pocket8 instead.
+iOS does not know `pocket8://` for apps that run in LiveContainer, so a play button in Safari says that the address is invalid. No app can change that, but these work from Pocket8 2.0.1:
+
+- **Browse the BBS** under Add games opens the site in LiveContainer's own viewer. Its play buttons ask, then start the game in Pocket8.
+- In Safari, share the page and choose LiveContainer, then Pocket8.
+- Copy the link of the page and open Pocket8, which offers to play it.
+- The bookmark from above, with this address instead:
+
+```
+javascript:location='livecontainer://open-url?url='+encodeURIComponent(btoa('pocket8://play?url='+encodeURIComponent(location.href)))
+```
+
+Installed the normal way, from the App Store, AltStore or SideStore, the play buttons work in Safari.

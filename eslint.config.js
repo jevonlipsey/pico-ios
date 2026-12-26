@@ -3,7 +3,7 @@ import vue from "eslint-plugin-vue";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist/", "ios/", "android/", "public/engine/pico8.js", "pico8_assets/", "node_modules/"] },
+  { ignores: ["dist/", "ios/", "android/", "public/engine/pico8.js", "pico8_assets/", "node_modules/", ".claude/"] },
   js.configs.recommended,
   ...vue.configs["flat/essential"],
   {

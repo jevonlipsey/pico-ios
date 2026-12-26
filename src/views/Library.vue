@@ -77,6 +77,8 @@
       <StarterGames v-if="store.all.length" />
     </div>
 
+    <CopiedLink />
+
     <div
       v-if="isDropping"
       class="fixed inset-4 z-40 rounded-3xl border-2 border-dashed border-purple-400 bg-purple-500/20 flex items-center justify-center font-pico text-pico pointer-events-none"
@@ -89,6 +91,7 @@
 <script setup>
 import { computed, onActivated, onDeactivated, onMounted, ref, TransitionGroup } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
+import CopiedLink from "../components/library/CopiedLink.vue";
 import GameCard from "../components/library/GameCard.vue";
 import LibraryHeader from "../components/library/LibraryHeader.vue";
 import StarterGames from "../components/library/StarterGames.vue";

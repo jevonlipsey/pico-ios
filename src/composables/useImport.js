@@ -1,6 +1,7 @@
 import { CartError } from "../cart/rom";
 import { backup } from "../services/backup";
 import { parseLink } from "../services/deepLinks";
+import { isLiveContainer, viewerAddress } from "../services/liveContainer";
 import { isNative } from "../services/native";
 import { picker } from "../services/picker";
 import { library } from "../library/library";
@@ -16,7 +17,9 @@ const BBS_URL =
 // free games made with PICO-8, the ones at the top play in the browser
 const ITCH_URL = "https://itch.io/games/free/made-with-pico-8";
 
-export const openBbs = () => window.open(BBS_URL, "_system");
+export const openBbs = async () =>
+  // its "Play in Pocket8" buttons only work in LiveContainer's own viewer there
+  window.open((await isLiveContainer()) ? viewerAddress(BBS_URL) : BBS_URL, "_system");
 const openItch = () => window.open(ITCH_URL, "_system");
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -155,7 +158,7 @@ export function useImport() {
       if (action === "files") await importFiles(await picker.files());
       if (action === "photos") await importFiles(await picker.photos());
       if (action === "paste") await paste();
-      if (action === "bbs") openBbs();
+      if (action === "bbs") await openBbs();
       if (action === "itch") openItch();
     } catch (e) {
       console.error("[import] failed", e);
@@ -163,5 +166,5 @@ export function useImport() {
     }
   }
 
-  return { importFiles, addFromBbs, addFromLink, receive, openImportMenu };
+  return { importFiles, addFromBbs, addFromLink, receive, paste, openImportMenu };
 }

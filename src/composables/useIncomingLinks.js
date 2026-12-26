@@ -3,6 +3,7 @@ import { useRouter } from "vue-router";
 import { App } from "@capacitor/app";
 import { library } from "../library/library";
 import { parseLink } from "../services/deepLinks";
+import { isLiveContainer } from "../services/liveContainer";
 import { picker } from "../services/picker";
 import { isKnownSite } from "../services/webAddress";
 import { useDialogs } from "./useDialogs";
@@ -28,7 +29,11 @@ export function useIncomingLinks() {
     last = { url, time: Date.now() };
 
     const link = parseLink(url);
-    if (!link) return;
+    if (!link) {
+      // LiveContainer may be set to give pages meant for its viewer to the app
+      if (url.startsWith("https://www.lexaloffle.com/bbs/") && (await isLiveContainer())) window.open(url, "_system");
+      return;
+    }
     try {
       await router.isReady();
       await library.init();
