@@ -8,6 +8,7 @@
       </Transition>
     </RouterView>
 
+    <ListImport v-if="pastedList" :links="pastedList" :add-link="addLink" :is-known="isKnown" @close="pastedList = null" />
     <DialogHost />
 
     <Transition name="toast">
@@ -25,12 +26,16 @@
 <script setup>
 import { onUnmounted, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
+import ListImport from "./components/library/ListImport.vue";
 import DialogHost from "./components/ui/DialogHost.vue";
 import { dismissDialogs, useDialogs } from "./composables/useDialogs";
+import { pastedList } from "./composables/useImport";
 import { useIncomingLinks } from "./composables/useIncomingLinks";
 import { useToast } from "./composables/useToast";
 import { inputManager } from "./input/InputManager";
+import { library } from "./library/library";
 import { setUpAndroid } from "./services/android";
+import { parseLink } from "./services/deepLinks";
 import { setUpShortcuts } from "./services/shortcuts";
 import { useSettingsStore } from "./stores/settings";
 import { useSyncStore } from "./stores/sync";
@@ -59,11 +64,21 @@ useSyncStore().start();
 setUpAndroid(useDialogs().alert);
 setUpShortcuts();
 
+async function addLink(url) {
+  const link = parseLink(url);
+  await (link.bbsId ? library.addFromBbs(link.bbsId) : library.addFromWeb(link.web));
+}
+const isKnown = (url) => {
+  const link = parseLink(url);
+  return !!(link.bbsId ? library.findBbs(link.bbsId) : library.findSource(link.web));
+};
+
 watch(useRouter().currentRoute, () => {
   // leaving a screen while typing would keep the keyboard open
   document.activeElement?.blur?.();
   // a link can open a game at any time, also over a question
   dismissDialogs();
+  pastedList.value = null;
 });
 
 onUnmounted(() => {

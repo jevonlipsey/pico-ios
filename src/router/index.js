@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from "vue-router";
 import Join from "../views/Join.vue";
 import Library from "../views/Library.vue";
 import Player from "../views/Player.vue";
+import PlayTime from "../views/PlayTime.vue";
 import Settings from "../views/Settings.vue";
 
 export default createRouter({
@@ -20,6 +21,7 @@ export default createRouter({
       component: Settings,
       props: ({ params }) => ({ page: params.page || "main" }),
     },
+    { path: "/settings/playtime", name: "playtime", component: PlayTime },
     { path: "/join", name: "join", component: Join },
     { path: "/:other(.*)*", redirect: "/" },
   ],

@@ -124,3 +124,28 @@ test("adding games offers itch.io", async ({ page }) => {
   await page.getByRole("button", { name: "Browse itch.io" }).click();
   expect(await page.evaluate(() => window.opened)).toBe("https://itch.io/games/free/made-with-pico-8");
 });
+
+test("a pasted list adds the chosen games, and says what failed", async ({ page }) => {
+  const GONE = "https://author.itch.io/gone";
+  const drop = (text) =>
+    page.getByTestId("library").evaluate((library, text) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.setData("text/plain", text);
+      library.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+    }, text);
+  // the last one is no game, and not offered
+  const list = `Tiny Game ${ITCH}\nGone Game ${GONE}\nread https://example.com/article`;
+  await drop(list);
+  const dialog = page.getByRole("dialog", { name: "Add games from a list" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Add 2 games" }).click();
+  await expect(dialog.getByText("Added 1 game, 1 failed")).toBeVisible({ timeout: 20000 });
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card(page, "Tiny Game")).toBeVisible();
+
+  await drop(list);
+  await expect(dialog.getByText("In library")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

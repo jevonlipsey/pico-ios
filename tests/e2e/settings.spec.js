@@ -262,3 +262,21 @@ test("move controls outside a game says where it is", async ({ page }) => {
   await page.getByRole("button", { name: /Move controls/ }).click();
   await expect(page.getByRole("dialog", { name: "Move controls" })).toContainText("open the pause menu");
 });
+
+test("play time counts while a game runs, not in the pause menu", async ({ page }) => {
+  const total = () => page.evaluate(async () => (await import("/src/services/playTime.js")).playTime.total());
+  await start(page, PLAIN);
+  await expect.poll(total, { timeout: 8000 }).toBeGreaterThan(1500);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await page.waitForTimeout(1100);
+  const paused = await total();
+  await page.waitForTimeout(2500);
+  expect(await total()).toBe(paused);
+
+  await page.getByRole("button", { name: "Exit" }).click();
+  await page.getByTestId("library").getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Games and saves/ }).click();
+  await page.getByRole("button", { name: /^Play time/ }).last().click();
+  await expect(page.locator("[data-played]")).toHaveCount(1);
+});

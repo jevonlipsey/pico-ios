@@ -4,6 +4,7 @@ import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { states } from "../saves/states";
 import { useSettingsStore } from "../stores/settings";
+import { createPlayClock, playTime } from "../services/playTime";
 import { share } from "../services/share";
 import { stemOf } from "../library/names";
 import { EngineSession } from "./EngineSession";
@@ -32,6 +33,7 @@ export function useGame(stage, events) {
   let options = {};
   let runningSince = 0;
   let autosaved = false;
+  let playClock = null;
 
   const isRunning = computed(() => status.value === "running");
 
@@ -58,6 +60,7 @@ export function useGame(stage, events) {
           downloading.value = false;
         },
         onCrash: (message) => {
+          stopClock();
           status.value = "failed";
           error.value = message;
           events.onCrash();
@@ -84,7 +87,12 @@ export function useGame(stage, events) {
       status.value = "running";
       runningSince = Date.now();
       autosaved = !!options.state;
-      if (id !== TEST_CART) library.markPlayed(id).catch((e) => console.warn("[game] could not note play", e));
+      if (id !== TEST_CART) {
+        library.markPlayed(id).catch((e) => console.warn("[game] could not note play", e));
+        // menus and the background pause the game, and do not count
+        playClock = createPlayClock({ onTime: (ms, now) => mine.pauses.size || playTime.add(gameId, ms, now) });
+        playClock.start();
+      }
     } catch (e) {
       // closed, or another game was opened while this one started
       if (id !== gameId || (mine && session.value !== mine)) return;
@@ -105,7 +113,15 @@ export function useGame(stage, events) {
   watch([() => settings.muted, () => settings.volume, () => settings.mixAudio], () => applyAudio());
   watch([speed, fastHeld], () => session.value?.setSpeed(fastHeld.value ? Math.max(speed.value, 3) : speed.value));
 
+  function stopClock() {
+    if (!playClock) return;
+    playClock.stop();
+    playClock = null;
+    playTime.flush();
+  }
+
   function close() {
+    stopClock();
     session.value?.close();
     session.value = null;
     status.value = "idle";
@@ -161,6 +177,7 @@ export function useGame(stage, events) {
     }
     if (!session.value || session.value.pauses.has("background")) return;
     session.value.pause("background");
+    playTime.flush();
     autosave();
   }
   const onVisibility = () => setActive(!document.hidden);

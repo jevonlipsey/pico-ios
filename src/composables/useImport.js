@@ -1,9 +1,12 @@
+import { ref } from "vue";
 import { CartError } from "../cart/rom";
 import { backup } from "../services/backup";
 import { parseLink } from "../services/deepLinks";
 import { isLiveContainer, viewerAddress } from "../services/liveContainer";
+import { findLinks } from "../services/linkList";
 import { isNative } from "../services/native";
 import { picker } from "../services/picker";
+import { isKnownSite } from "../services/webAddress";
 import { library } from "../library/library";
 import { useLibraryStore } from "../stores/library";
 import { haptics } from "../utils/haptics";
@@ -21,6 +24,15 @@ export const openBbs = async () =>
   // its "Play in Pocket8" buttons only work in LiveContainer's own viewer there
   window.open((await isLiveContainer()) ? viewerAddress(BBS_URL) : BBS_URL, "_system");
 const openItch = () => window.open(ITCH_URL, "_system");
+
+/** The games of a pasted list, while the player chooses from them. */
+export const pastedList = ref(null);
+
+// text that was copied from a page also has links to other things
+const parseGameLink = (text) => {
+  const link = parseLink(text);
+  return link?.web && !isKnownSite(link.web) ? null : link;
+};
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -110,6 +122,13 @@ export function useImport() {
   /** Text that was pasted or dropped. */
   async function addFromText(found) {
     const text = found?.trim() || "";
+    if (!text.startsWith("pico-8 cartridge")) {
+      const links = findLinks(text, parseGameLink);
+      if (links.length > 1) {
+        pastedList.value = links;
+        return;
+      }
+    }
     const link = parseLink(text);
     if (link?.bbsId || link?.web) return addFromLink(link);
     // "#snekburd", the way PICO-8 players write it
@@ -149,7 +168,7 @@ export function useImport() {
       options: [
         { label: "From files", value: "files", hint: ".p8.png, .p8, .zip" },
         isNative && { label: "From photos", value: "photos" },
-        { label: "Paste", value: "paste", hint: "cart or game link" },
+        { label: "Paste", value: "paste", hint: "cart, link or list of links" },
         { label: "Browse the BBS", value: "bbs" },
         { label: "Browse itch.io", value: "itch" },
       ].filter(Boolean),

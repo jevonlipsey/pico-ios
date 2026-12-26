@@ -203,6 +203,7 @@ const PAGES = {
           ...(props.game
             ? []
             : [
+                openPage("playtime", "Play time", "Per game, only on this device"),
                 { label: "Rescan library", about: "Look for carts added in the Files app", run: rescan },
                 { label: "Test cart", about: "Check buttons, sound and touch on this device", run: playTestCart },
               ]),
