@@ -36,25 +36,31 @@
           <p v-else class="text-pico-sm text-white/40 font-pico h-4">{{ downloading ? "Downloading" : "" }}</p>
         </div>
       </Transition>
-      <p
-        v-if="isRunning && downloading"
-        class="absolute top-2 right-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-      >
-        Downloading
-      </p>
-      <p
-        v-if="isRunning && (speed > 1 || fastHeld) && !rewindAt"
-        class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-      >
-        &gt;&gt;
-      </p>
-      <p
-        v-if="rewindAt && !isRewindOpen"
-        class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
-        data-testid="rewinding"
-      >
-        &lt;&lt; {{ rewindAt.seconds.toFixed(1) }}
-      </p>
+      <Transition name="label">
+        <p
+          v-if="isRunning && downloading"
+          class="absolute top-2 right-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+        >
+          Downloading
+        </p>
+      </Transition>
+      <Transition name="label">
+        <p
+          v-if="isRunning && (speed > 1 || fastHeld) && !rewindAt"
+          class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+        >
+          &gt;&gt;
+        </p>
+      </Transition>
+      <Transition name="label">
+        <p
+          v-if="rewindAt && !isRewindOpen"
+          class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+          data-testid="rewinding"
+        >
+          &lt;&lt; {{ rewindAt.seconds.toFixed(1) }}
+        </p>
+      </Transition>
       <RewindPanel
         v-if="rewindAt && isRewindOpen"
         :position="rewindAt"
