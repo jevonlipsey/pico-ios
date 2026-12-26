@@ -28,7 +28,7 @@ const unreachable = (page) =>
       window.pad.buttons[button].pressed = false;
       await frames(2);
     };
-    const roots = document.querySelectorAll("[role=dialog], [data-testid=pause-menu]");
+    const roots = document.querySelectorAll("[role=dialog], [data-testid=pause-menu], [data-testid=game-settings]");
     const root = [...roots].at(-1) || document.querySelector("#app");
     const controls = () =>
       [...root.querySelectorAll("button, input, a[href], [role=switch], [role=button]")].filter((el) => !el.disabled && el.getClientRects().length);
@@ -92,7 +92,7 @@ test("the library and the menu of a game", async ({ page }) => {
   expect(await unreachable(page), "library").toEqual([]);
 });
 
-for (const [name, path] of [["settings", "settings"], ["keyboard", "settings/input"], ["players", "settings/players"], ["join", "join"], ["saves", "settings/saves"]]) {
+for (const [name, path] of [["settings", "settings"], ["controls", "settings/controls"], ["picture and sound", "settings/screen"], ["games", "settings/games"], ["sync", "settings/sync"], ["keyboard", "settings/input"], ["players", "settings/players"], ["join", "join"], ["saves", "settings/saves"]]) {
   test(`the ${name} screen`, async ({ page }) => {
     await setUp(page);
     await page.evaluate((path) => (location.hash = `#/${path}`), path);
@@ -115,10 +115,20 @@ test("the player", async ({ page }) => {
   await page.getByRole("button", { name: "Load state" }).click();
   await page.waitForTimeout(200);
   expect(await unreachable(page), "load state").toEqual([]);
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "More" }).click();
   expect(await unreachable(page), "more").toEqual([]);
-  await page.getByRole("button", { name: "Move controls" }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  expect(await unreachable(page), "settings in a game").toEqual([]);
+  for (const name of [/^Controls/, /^Picture and sound/, /^Players/, /^Games and saves/]) {
+    await page.getByRole("button", { name }).click();
+    await page.waitForTimeout(200);
+    expect(await unreachable(page), `${name} in a game`).toEqual([]);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+  }
+  await page.getByRole("button", { name: /^Controls/ }).click();
+  await page.getByRole("button", { name: /Move controls/ }).click();
   await page.waitForTimeout(200);
   expect(await unreachable(page), "moving controls").toEqual([]);
 

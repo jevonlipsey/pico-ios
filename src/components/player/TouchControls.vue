@@ -7,6 +7,7 @@
   <div
     ref="area"
     class="absolute inset-0 touch-none select-none"
+    :style="{ opacity: settings.buttonOpacity }"
     data-testid="touch-controls"
     @pointerdown="onDown"
     @pointermove="onMove"

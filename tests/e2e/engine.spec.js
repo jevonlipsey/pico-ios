@@ -228,3 +228,60 @@ test("several first writes to a new folder all arrive", async ({ page }) => {
   });
   expect(names).toEqual(["a.txt", "b.txt", "c.txt", "d.txt"]);
 });
+
+test("quick taps reach a 30 fps cart, where they were made", async ({ page }) => {
+  await play(page, {
+    "a.p8.png": `poke(0x5f2d,1) b=0 function _update()
+      local now=stat(34)
+      if now~=b then if now==0 then printh("> up "..b) else printh("> down "..now.." "..stat(32).." "..stat(33)) end b=now end
+    end function _draw() cls() end`,
+  });
+  await page.evaluate(async () => {
+    const { TapMouse } = await import("/src/input/TapMouse.js");
+    const mouse = new TapMouse((x, y, buttons) => lab.session.setMouse(x, y, buttons));
+    const tap = (x, button) => {
+      mouse.down(1, x, x, button);
+      mouse.up(1);
+    };
+    // not even a frame long, and one right after the other
+    tap(10, 2);
+    tap(90, 1);
+    await new Promise((r) => setTimeout(r, 800));
+    tap(40, 2);
+  });
+  await expect
+    .poll(() => printed(page))
+    .toEqual(["down 2 10 10", "up 2", "down 1 90 90", "up 1", "down 2 40 40", "up 2"]);
+});
+
+test("volume and mute, also when set before the sound starts", async ({ page }) => {
+  await play(page, { "a.p8.png": "x=1" });
+  const gain = await page.evaluate(async () => {
+    const { EngineSession } = await import("/src/engine/EngineSession.js");
+    const { prepareLaunch } = await import("/src/engine/launch.js");
+    lab.session.close();
+    lab.session = new EngineSession(await prepareLaunch(lab.library, "a.p8.png"));
+    await lab.session.start(document.getElementById("stage"), { setup: (s) => s.setVolume(0.5) });
+    const { p8 } = lab.session;
+    // the value of a gain node is a float
+    const read = () => Math.round(p8.volume.gain.value * 10) / 10;
+    const values = [read()];
+    lab.session.setMuted(true);
+    values.push(read());
+    lab.session.setVolume(0.3);
+    values.push(read());
+    lab.session.setMuted(false);
+    values.push(read());
+    return values;
+  });
+  expect(gain).toEqual([0.5, 0, 0, 0.3]);
+});
+
+test("League style: only right click is asked for", async ({ page }) => {
+  const mouse = await page.evaluate(async () => {
+    await lab.add({ "a.p8.png": "poke(0x5f2d,1) function _update() if(stat(34)==2) x=1 end" });
+    const { prepareLaunch } = await import("/src/engine/launch.js");
+    return (await prepareLaunch(lab.library, "a.p8.png")).mouse;
+  });
+  expect(mouse).toBe("right");
+});

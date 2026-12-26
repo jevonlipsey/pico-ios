@@ -28,6 +28,8 @@ export function usePlayLayout(root) {
 
   return {
     isPortrait,
+    /** Higher than wide, also where the controls are on top of the picture. */
+    isTall: computed(() => screen.height > screen.width),
     /** Size of the picture, which is a square. */
     side: computed(() => Math.floor(Math.min(screen.width, screen.height))),
     /** True while a gamepad or keyboard is used. */

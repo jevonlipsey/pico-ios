@@ -16,7 +16,7 @@
         v-for="(item, index) in items"
         :key="item.label"
         data-nav
-        :data-nav-start="index === 0 ? '' : undefined"
+        :data-nav-start="(startAt ? item.label === startAt : index === 0) ? '' : undefined"
         class="px-6 py-3 rounded-xl w-full font-pico font-pico-center text-pico text-white glass-button [@media(max-height:480px)]:py-2.5"
         :class="{ '!border-red-500/50 text-red-300': item.danger }"
         @click="item.run"
@@ -31,7 +31,6 @@
 import { computed, onMounted, ref } from "vue";
 import { useNavigation } from "../../composables/useNavigation";
 import { states } from "../../saves/states";
-import { SHADERS, useSettingsStore } from "../../stores/settings";
 import SaveList from "../SaveList.vue";
 
 const props = defineProps({
@@ -41,12 +40,15 @@ const props = defineProps({
   canSave: Boolean,
   // playing with other devices: empty if that is not possible
   together: { type: String, default: "" },
+  // what a tap clicks in a mouse game, 1 left or 2 right. 0 in other games
+  tapButton: { type: Number, default: 0 },
+  // where to begin, when coming back from the settings
+  startAt: { type: String, default: "" },
 });
 const emit = defineEmits([
-  "resume", "save", "load", "restart", "exit", "speed", "paste", "gif", "screenshot", "edit-controls", "switch", "together",
+  "resume", "save", "load", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "tap-button",
 ]);
 
-const settings = useSettingsStore();
 const page = ref("main");
 const saves = ref([]);
 const loadSaves = async () => (saves.value = await states.of(props.gameId));
@@ -62,9 +64,7 @@ const items = computed(() => {
   if (page.value === "more") {
     return [
       { label: `Speed: ${props.speed}x`, run: () => emit("speed", next([1, 2, 4], props.speed)) },
-      { label: `Sound: ${settings.muted ? "off" : "on"}`, run: () => (settings.muted = !settings.muted) },
-      { label: `Screen FX: ${settings.shader}`, run: () => (settings.shader = next(SHADERS, settings.shader)) },
-      !settings.hideControls && { label: "Move controls", run: () => emit("edit-controls") },
+      props.hasOthers && { label: "Random game", run: () => emit("switch", "random") },
       props.together && { label: `Play together: ${props.together}`, run: () => emit("together") },
       { label: "Paste text", run: () => emit("paste") },
       { label: "Share GIF", run: () => emit("gif") },
@@ -77,7 +77,11 @@ const items = computed(() => {
     props.canSave && { label: "Save state", run: () => emit("save") },
     saves.value.length && { label: "Load state", run: goTo("saves") },
     props.hasOthers && { label: "Next game", run: () => emit("switch", "next") },
-    props.hasOthers && { label: "Random game", run: () => emit("switch", "random") },
+    props.tapButton && {
+      label: `Tap: ${props.tapButton === 2 ? "right" : "left"} click`,
+      run: () => emit("tap-button", 3 - props.tapButton),
+    },
+    { label: "Settings", run: () => emit("settings") },
     { label: "More", run: goTo("more") },
     { label: "Reset", run: () => emit("restart") },
     { label: "Exit", run: () => emit("exit"), danger: true },

@@ -99,9 +99,10 @@ export function useGame(stage, events) {
 
   function applyAudio(target = session.value) {
     target?.setMuted(settings.muted);
+    target?.setVolume(settings.volume);
     target?.setAudioMode(settings.mixAudio ? "ambient" : "auto");
   }
-  watch([() => settings.muted, () => settings.mixAudio], () => applyAudio());
+  watch([() => settings.muted, () => settings.volume, () => settings.mixAudio], () => applyAudio());
   watch([speed, fastHeld], () => session.value?.setSpeed(fastHeld.value ? Math.max(speed.value, 3) : speed.value));
 
   function close() {

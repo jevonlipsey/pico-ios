@@ -225,9 +225,15 @@ test("everything works with a gamepad", async ({ page }) => {
   await press(A);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.waitForTimeout(300);
+  await pressUntil("Controls");
+  await press(A);
+  await page.waitForTimeout(300);
   await pressUntil("Keyboard");
   await press(A);
   await expect(page).toHaveURL(/settings\/input/);
+  await page.waitForTimeout(300);
+  await press(B);
+  await expect(page).toHaveURL(/settings\/controls$/);
   await page.waitForTimeout(300);
   await press(B);
   await expect(page).toHaveURL(/settings$/);
@@ -271,12 +277,15 @@ test("keyboard works on a fresh install and can be changed", async ({ page }) =>
   await page.goBack();
 
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Controls/ }).click();
   await page.getByRole("switch", { name: /Swap O and X/ }).click();
   await page.getByRole("button", { name: /Keyboard/ }).click();
   await page.getByRole("button", { name: "Add a key for Button O" }).click();
   await page.keyboard.press("KeyX");
   await expect(page.getByRole("dialog")).toContainText("X is already used");
   await page.getByRole("button", { name: "Replace" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/settings\/controls$/);
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/settings$/);
   await page.keyboard.press("Escape");
@@ -293,8 +302,9 @@ test("moving the touch controls", async ({ page }) => {
   await startGame(page);
   const before = await page.locator('[data-control="dpad"]').boundingBox();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("button", { name: "Move controls" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Controls/ }).click();
+  await page.getByRole("button", { name: /Move controls/ }).click();
   const box = page.locator('[data-edit="dpad"]');
   await box.hover();
   await page.mouse.down();
@@ -315,6 +325,8 @@ test("moving the touch controls", async ({ page }) => {
   expect((await place("upper")).width).toBeGreaterThan(o.width * 1.2);
   expect(await place("lower")).toEqual(x);
   await page.getByRole("button", { name: "Done" }).click();
+  // back through the settings and the menu to the game
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
   await isPlaying(page);
   const after = await page.locator('[data-control="dpad"]').boundingBox();
   expect(after.width).toBeCloseTo(before.width * 0.8, 0);
@@ -398,7 +410,8 @@ test("the test cart runs", async ({ page }) => {
   expect(files).toEqual([]);
 
   // again from the settings
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByTestId("library").getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Games and saves/ }).click();
   await page.getByRole("button", { name: /Test cart/ }).click();
   await isPlaying(page);
 });
@@ -463,10 +476,14 @@ test("backup and restore", async ({ page }) => {
   await card(page, "Counter").click({ button: "right" });
   await page.getByRole("button", { name: "Add to favorites" }).click();
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Sync and backup/ }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: /Back up everything/ }).click();
   const path = await (await download).path();
 
+  // the page before may still be fading out
+  await page.getByRole("button", { name: "Back", exact: true }).last().click();
+  await page.getByRole("button", { name: /^Games and saves/ }).click();
   await page.getByRole("button", { name: /Delete all games/ }).click();
   await page.getByRole("button", { name: "Delete all", exact: true }).click();
   await expect(page.getByText("No games yet")).toBeVisible();
@@ -481,7 +498,8 @@ test("backup and restore", async ({ page }) => {
   await expect(page.locator("[data-game]")).toHaveCount(2);
   await expect(page.getByRole("heading", { name: "Favorites" })).toBeVisible();
   await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: /Saved games/ }).click();
+  await page.getByRole("button", { name: /^Games and saves/ }).click();
+  await page.getByRole("button", { name: /^Saved games/ }).click();
   await page.locator("[data-save]").first().click();
   await isPlaying(page);
 });
@@ -505,6 +523,7 @@ test("playing together on two devices", async ({ page, context }) => {
   const guest = await context.newPage();
   guest.on("pageerror", (e) => page.errors.push(`guest: ${e.message}`));
   await guest.goto("/#/settings");
+  await guest.getByRole("button", { name: /^Players/ }).click();
   await guest.getByRole("button", { name: /Join a nearby game/ }).click();
   await guest.getByRole("button", { name: /Duel/ }).click();
   await expect(guest.getByText("You are player 2")).toBeVisible();

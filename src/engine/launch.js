@@ -59,7 +59,10 @@ export async function prepareLaunch(library, id, { param } = {}) {
       ),
   );
 
-  const launch = { id, param, devkit: main.info.devkit, fetch: createFetch(library, id, bbsId) };
+  // left if any of the carts asks for it, so right only when that is all they want
+  const buttons = [...carts.values()].map((cart) => cart.info.mouse);
+  const mouse = buttons.includes("left") ? "left" : buttons.includes("right") ? "right" : null;
+  const launch = { id, param, mouse, devkit: main.info.devkit, fetch: createFetch(library, id, bbsId) };
   if (bbsId && usesBbs && !loadsFiles) return { ...launch, bbsId };
 
   const names = new Map();

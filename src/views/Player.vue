@@ -2,7 +2,7 @@
   <div
     ref="root"
     class="fixed inset-0 bg-black text-white overflow-hidden touch-none overscroll-none select-none flex flex-col items-center"
-    :class="rootClass"
+    :class="isTall && settingsPage ? 'pt-[max(env(safe-area-inset-top),30px)]' : rootClass"
   >
     <!-- the game. always a square, as large as fits -->
     <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
@@ -52,7 +52,7 @@
     <div
       v-if="!settings.hideControls"
       class="transition-opacity duration-300"
-:class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !isEditing }]"
+      :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !isEditing && !settingsPage }]"
     >
       <TouchControls
         ref="controls"
@@ -70,7 +70,7 @@
         :moved="moved"
         @change="moved = $event"
         @reset="moved = {}"
-        @done="finishEditing"
+        @done="isEditing = false"
       />
     </div>
     <button
@@ -83,7 +83,7 @@
     </button>
 
     <PauseMenu
-      v-if="isMenuOpen"
+      v-if="isMenuOpen && !settingsPage"
       :game-id="cart"
       :speed="speed"
       :has-others="!isTest && store.all.length > 1"
@@ -98,9 +98,23 @@
       @paste="paste"
       @gif="shareGif"
       @screenshot="shareScreenshot"
-      @edit-controls="editControls"
       @together="togglePlayingTogether"
       @switch="switchGame"
+      @settings="openSettings"
+      @tap-button="setTapButton"
+      :tap-button="tapButton"
+      :start-at="menuStart"
+    />
+    <GameSettings
+      v-if="settingsPage && !isEditing"
+      :page="settingsPage"
+      :game="cart"
+      :is-tall="isTall"
+      :side="side"
+      @open="settingsPage = $event"
+      @back="leaveSettingsPage"
+      @load="load"
+      @move-controls="isEditing = true"
     />
   </div>
 </template>
@@ -110,6 +124,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
+import GameSettings from "../components/player/GameSettings.vue";
 import PauseMenu from "../components/player/PauseMenu.vue";
 import TouchControls from "../components/player/TouchControls.vue";
 import { TEST_CART } from "../cart/testCart";
@@ -119,6 +134,7 @@ import { usePlayLayout } from "../composables/usePlayLayout";
 import { useToast } from "../composables/useToast";
 import { useGame } from "../engine/useGame";
 import { inputManager } from "../input/InputManager";
+import { TapMouse } from "../input/TapMouse";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
 import { picker } from "../services/picker";
@@ -146,6 +162,9 @@ const stage = ref(null);
 const controls = ref(null);
 const isMenuOpen = ref(false);
 const isEditing = ref(false);
+// the page of the settings that is open over the game, empty if none
+const settingsPage = ref("");
+const menuStart = ref("");
 const isTest = computed(() => props.cart === TEST_CART);
 const cover = computed(() => library.coverOf(props.cart));
 
@@ -158,7 +177,7 @@ const game = useGame(stage, {
 });
 const { status, error, downloading, isRunning, speed, fastHeld } = game;
 
-const { isPortrait, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
+const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
 
 // ------------------------------------------------------- playing together
 
@@ -182,17 +201,28 @@ function onKey(e) {
   if (game.session.value?.launch.devkit) game.session.value.key(e.type, e);
 }
 
+const tapMouse = new TapMouse((x, y, buttons) => game.session.value?.setMouse(x, y, buttons));
+// 1 left or 2 right in a game that reads the mouse, else 0
+const tapButton = computed(() => {
+  const mouse = game.session.value?.launch.mouse;
+  if (!mouse) return 0;
+  return settings.tapButtons[props.cart] ?? (mouse === "right" ? 2 : 1);
+});
+const setTapButton = (button) => (settings.tapButtons = { ...settings.tapButtons, [props.cart]: button });
+
 function onGameTouch(e) {
   const session = game.session.value;
-  if (!session || !isRunning.value) return;
+  if (!session || !isRunning.value || isMenuOpen.value) return;
   session.unlockAudio();
   const rect = stage.value.getBoundingClientRect();
-  const buttons = e.type === "pointerdown" || e.type === "pointermove" ? e.buttons & 3 : 0;
-  session.setMouse(
-    ((e.clientX - rect.left) / rect.width) * 128,
-    ((e.clientY - rect.top) / rect.height) * 128,
-    buttons,
-  );
+  const x = ((e.clientX - rect.left) / rect.width) * 128;
+  const y = ((e.clientY - rect.top) / rect.height) * 128;
+  const isHeld = e.type === "pointerdown" || e.type === "pointermove";
+  // a real mouse says itself where it is and which button is down
+  if (e.pointerType === "mouse") return session.setMouse(x, y, isHeld ? e.buttons & 3 : 0);
+  if (e.type === "pointerdown") tapMouse.down(e.pointerId, x, y, tapButton.value || 1, !!tapButton.value);
+  else if (e.type === "pointermove") tapMouse.move(e.pointerId, x, y);
+  else tapMouse.up(e.pointerId);
 }
 const unlock = () => game.session.value?.unlockAudio();
 
@@ -213,6 +243,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  tapMouse.reset();
   removeLayer?.();
   window.removeEventListener("pointerdown", unlock, true);
   window.removeEventListener("touchend", unlock, true);
@@ -228,8 +259,11 @@ const isCurrent = (cart) => router.currentRoute.value.query.cart === cart;
 async function start() {
   if (!props.cart) return router.replace("/");
   isLeaving = false;
+  tapMouse.reset();
   isMenuOpen.value = false;
   isEditing.value = false;
+  settingsPage.value = "";
+  menuStart.value = "";
   await library.init();
   await game.open(props.cart, { state: props.state || undefined });
   if (status.value === "failed") askAfterFailure();
@@ -284,12 +318,16 @@ function openMenu() {
     if (status.value === "starting") exit();
     return;
   }
+  if (isMenuOpen.value) return;
+  tapMouse.reset();
+  menuStart.value = "";
   game.session.value.pause("menu");
   isMenuOpen.value = true;
 }
 
 function closeMenu() {
   isMenuOpen.value = false;
+  settingsPage.value = "";
   game.session.value?.resume("menu");
 }
 
@@ -351,12 +389,15 @@ async function shareScreenshot() {
     .catch(() => showToast("The picture could not be shared"));
 }
 
-function editControls() {
-  isMenuOpen.value = false;
-  isEditing.value = true;
+// ---------------------------------------------------------------- settings
+
+function openSettings() {
+  menuStart.value = "Settings";
+  settingsPage.value = "main";
 }
-function finishEditing() {
-  isEditing.value = false;
-  closeMenu();
+const PARENT_PAGE = { input: "controls", saves: "games" };
+function leaveSettingsPage() {
+  const page = settingsPage.value;
+  settingsPage.value = page === "main" ? "" : PARENT_PAGE[page] || "main";
 }
 </script>
