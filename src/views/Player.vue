@@ -17,6 +17,7 @@
       />
       <div
         class="absolute inset-0"
+        data-testid="picture-touch"
         @pointerdown="onGameTouch"
         @pointermove="onGameTouch"
         @pointerup="onGameTouch"

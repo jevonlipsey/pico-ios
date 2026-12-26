@@ -226,8 +226,8 @@ test("a tap clicks the button the game wants, and two fingers the other", async 
   await expect.poll(seen).toEqual(["2 20 30"]);
 
   const finger = (type, pointerId, [clientX, clientY]) =>
-    page.getByTestId("stage").evaluate(
-      (el, [type, init]) => el.nextElementSibling.dispatchEvent(new PointerEvent(type, init)),
+    page.getByTestId("picture-touch").evaluate(
+      (el, [type, init]) => el.dispatchEvent(new PointerEvent(type, init)),
       [type, { pointerId, clientX, clientY, pointerType: "touch", buttons: 1, bubbles: true }],
     );
   await finger("pointerdown", 1, at(64, 64));
