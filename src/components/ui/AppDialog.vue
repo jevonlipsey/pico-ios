@@ -156,7 +156,7 @@ function onTouchEnd(e) {
   if (e.cancelable) e.preventDefault();
   const panel = root.value;
   const [first, from] = was.track[0];
-  const [last, to] = was.track.at(-1);
+  const [last, to] = was.track[was.track.length - 1];
   // a finger that rests before it lets go has no speed
   const velocity = e.timeStamp - last < 80 && last > first ? ((to - from) / (last - first)) * 1000 : 0;
   const isAway =

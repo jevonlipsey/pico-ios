@@ -25,7 +25,10 @@ export function holdPlace(el) {
 export function retire(el) {
   el.setAttribute("aria-hidden", "true");
   el.inert = true;
-  for (const item of [el, ...el.querySelectorAll("[data-nav]")]) item.removeAttribute("data-nav");
+  for (const item of [el, ...el.querySelectorAll("[data-nav], [data-focused]")]) {
+    item.removeAttribute("data-nav");
+    item.removeAttribute("data-focused");
+  }
 }
 
 // how deep in the settings the last screen was

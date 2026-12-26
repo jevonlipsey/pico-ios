@@ -12,7 +12,7 @@ export function paintRange(el) {
 }
 
 function adopt(el) {
-  if (!Object.hasOwn(el, "value")) {
+  if (!Object.prototype.hasOwnProperty.call(el, "value")) {
     Object.defineProperty(el, "value", {
       configurable: true,
       get: () => value.get.call(el),

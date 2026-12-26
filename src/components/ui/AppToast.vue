@@ -72,7 +72,7 @@ watch(stamp, async () => {
 }
 @keyframes toast-next {
   from {
-    opacity: 0;
+    opacity: 0.35;
   }
 }
 @media (prefers-reduced-motion: reduce) {
