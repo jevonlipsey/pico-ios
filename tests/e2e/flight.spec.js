@@ -10,6 +10,16 @@ const ghosts = (page) => page.locator("[data-flight], [data-swap]");
 const engines = (page) => page.locator("iframe");
 const isPlaying = (page) =>
   expect.poll(() => page.evaluate(() => !!document.querySelector("iframe")?.contentWindow.P8?.running), { timeout: 15_000 }).toBe(true);
+/** Counts what flies: it is over too soon to look for it on a busy computer. */
+const flights = {
+  watch: (page) => page.evaluate(() => {
+    window.flights = 0;
+    new MutationObserver((list) => {
+      for (const { addedNodes } of list) for (const node of addedNodes) if (node.dataset?.flight === "") window.flights++;
+    }).observe(document.body, { childList: true });
+  }),
+  count: (page) => page.evaluate(() => window.flights),
+};
 /** Nothing is left behind of the way there. */
 async function isTidy(page) {
   await expect(ghosts(page)).toHaveCount(0);
@@ -33,13 +43,14 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(({ page }) => expect(page.errors).toEqual([]));
 
 test("the cover flies to the game and back, and leaves nothing behind", async ({ page }) => {
+  await flights.watch(page);
   await card(page, "Alpha").click();
-  await expect(page.locator("[data-flight]")).toHaveCount(1);
+  await expect.poll(() => flights.count(page)).toBe(1);
   await isPlaying(page);
   await isTidy(page);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Exit" }).click();
-  await expect(page.locator("[data-flight]")).toHaveCount(1);
+  await expect.poll(() => flights.count(page)).toBe(2);
   await expect(engines(page)).toHaveCount(0);
   await isTidy(page);
 });
