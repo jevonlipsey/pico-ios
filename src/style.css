@@ -214,6 +214,16 @@
     fill: rgba(255, 255, 255, 0.4);
     stroke: none;
   }
+  /* the trackpad is a hollow of the colour of the buttons, its edge lights up under a finger */
+  .touch-color.is-pad {
+    background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), var(--base);
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
+  }
+  .touch-glass.is-pad.is-on,
+  .touch-line.is-pad.is-on,
+  .touch-color.is-pad.is-on {
+    border-color: rgba(255, 255, 255, 0.75);
+  }
   .dialog-button,
   .dialog-button-primary,
   .dialog-button-danger {

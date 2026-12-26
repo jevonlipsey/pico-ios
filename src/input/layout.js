@@ -147,6 +147,101 @@ function placeShoulders(area, names, others, { picture, top = 0 }, isTiny = fals
 /** The smallest and the largest that the player can make a control. */
 export const SCALES = [0.4, 1.6];
 
+/*
+ * With "Trackpad" as the mouse control of a game, a pad takes the place of the
+ * directions and two click buttons that of O and X, of the first player on the
+ * screen. A small switch goes back to those and here again. Select, Start,
+ * rewind and fast forward are where they always are.
+ */
+const SWITCH = { width: 56, height: 36 };
+/** The pad, compared to the D-pad it replaces. */
+const PAD_LARGEST = { width: 1.2, height: 1.1 };
+/** Narrower than this is no room to put a pad. */
+const PAD_SMALLEST = 72;
+
+const rectOf = ({ x, y, width, height }) => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 });
+
+/**
+ * The largest free rectangle within `region`, up to `largest`, as close to
+ * `near` as that goes. Null if nothing is `smallest`.
+ */
+function findRoom(region, taken, gap, largest, smallest, near) {
+  const others = taken.map(rectOf);
+  const lefts = [region.left, ...others.map((o) => o.right + gap)].filter((x) => x >= region.left);
+  const rights = [region.right, ...others.map((o) => o.left - gap)].filter((x) => x <= region.right);
+  let best = null;
+  for (const left of lefts) {
+    for (const right of rights) {
+      if (right - left < smallest.width) continue;
+      const width = Math.min(largest.width, right - left);
+      const inColumn = others.filter((o) => o.left - gap < right - 0.01 && o.right + gap > left + 0.01);
+      const ends = [...inColumn.map((o) => [o.top - gap, o.bottom + gap]).sort((a, b) => a[0] - b[0]), [region.bottom, region.bottom]];
+      let top = region.top;
+      for (const [from, to] of ends) {
+        const bottom = Math.min(from, region.bottom);
+        if (bottom - top >= smallest.height) {
+          const height = Math.min(largest.height, bottom - top);
+          const x = clamp(near.x, left + width / 2, right - width / 2);
+          const y = clamp(near.y, top + height / 2, bottom - height / 2);
+          const score = width * height - 30 * Math.hypot(x - near.x, y - near.y);
+          if (!best || score > best.score) best = { x, y, width, height, score };
+        }
+        top = Math.max(top, to);
+      }
+    }
+  }
+  if (!best) return null;
+  const { x, y, width, height } = best;
+  return { x, y, width, height };
+}
+
+/** Where the click buttons go: where O and X are, but never on the picture. */
+function placeClicks(width, isPortrait, { dpad, upper, lower }, picture) {
+  const usual = { clickleft: { ...lower }, clickright: { ...upper } };
+  if (isPortrait || !picture) return usual;
+  const start = picture.x + picture.width / 2 + EDGE;
+  const side = width - EDGE - start;
+  if (lower.x - lower.width / 2 >= start) return usual;
+  // further out, if that is enough
+  const shift = width - EDGE - (upper.x + upper.width / 2);
+  if (lower.x + shift - lower.width / 2 >= start) {
+    return { clickleft: { ...lower, x: lower.x + shift }, clickright: { ...upper, x: upper.x + shift } };
+  }
+  // one above the other
+  const size = Math.min(lower.width, side);
+  // no room beside the picture: over it, like everything else
+  if (size < 40) return usual;
+  const place = { x: start + side / 2, width: size, height: size };
+  const apart = (size + APART) / 2;
+  return { clickleft: { ...place, y: dpad.y + apart }, clickright: { ...place, y: dpad.y - apart } };
+}
+
+function placePad(width, height, isPortrait, dpad, clicks, taken, { picture, top = 0 }) {
+  const right = isPortrait
+    ? Math.min(width / 2 + 40, clicks.clickleft.x - clicks.clickleft.width / 2 - APART)
+    : picture
+      ? picture.x - picture.width / 2 - EDGE
+      : width * 0.4;
+  const inset = isPortrait ? INSET.portrait : INSET.landscape;
+  const largest = { width: dpad.width * PAD_LARGEST.width, height: dpad.width * PAD_LARGEST.height };
+  const smallest = { width: PAD_SMALLEST, height: PAD_SMALLEST };
+  const room = (left, gap) => findRoom({ left, right, top: top + EDGE, bottom: height - EDGE }, taken, gap, largest, smallest, dpad);
+  // like the D-pad where there is no room, which is over the picture then
+  return room(inset, APART) || room(EDGE, 3) || { ...dpad };
+}
+
+function placeSwitch(width, height, isPortrait, taken, { picture, top = 0 }) {
+  const region = { left: EDGE, right: width - EDGE, top: top + EDGE, bottom: height - EDGE };
+  // out of the way of both thumbs: up in the middle, or above the click buttons
+  const near = {
+    x: isPortrait ? width / 2 : width - (picture ? (width - picture.width) / 4 : 80),
+    y: top + BELOW + SWITCH.height / 2 + (isPortrait ? 0 : 50),
+  };
+  const room = (others, gap) => findRoom(region, others, gap, SWITCH, SWITCH, near);
+  const all = picture && !isPortrait ? [...taken, picture] : taken;
+  return room(all, APART) || room(all, 3) || room(taken, 3) || { ...near, ...SWITCH };
+}
+
 /** Where the player moved it, and how large. */
 function applyMove(place, { x, y, scale = 1 } = {}, width, height) {
   place.scale = clamp(scale, ...SCALES);
@@ -164,10 +259,12 @@ function applyMove(place, { x, y, scale = 1 } = {}, width, height) {
  * @param {string[]} shoulders which of "rewind" and "fast" there are
  * @param {{ picture?: {x, y, width, height}, top?: number }} space where the
  *   game is, by its middle, and how much of the top is not free
+ * @param {""|"on"|"off"} [trackpad] if the game has one, and if it is shown
  * @returns {Record<string, {x, y, width, height, scale}>} in pixels, always
  *   completely inside the area
  */
-export function placeControls(width, height, isPortrait, moved = {}, players = [0], shoulders = [], space = {}) {
+export function placeControls(width, height, isPortrait, moved = {}, players = [0], shoulders = [], space = {}, trackpad = "") {
+  if (trackpad) return withTrackpad(width, height, isPortrait, moved, players, shoulders, space, trackpad === "on");
   const places = defaultsForAll(width, height, isPortrait, players);
   for (const [name, place] of Object.entries(places)) applyMove(place, moved[name], width, height);
 
@@ -182,6 +279,24 @@ export function placeControls(width, height, isPortrait, moved = {}, players = [
   if (rest.length) Object.assign(mine, placeShoulders(area, rest, [...others, ...Object.values(mine)], space));
   for (const name of rest) applyMove(mine[name], moved[name], width, height);
   return Object.assign(places, mine);
+}
+
+function withTrackpad(width, height, isPortrait, moved, players, shoulders, space, isOn) {
+  // what stays is where it is without a trackpad
+  const places = placeControls(width, height, isPortrait, moved, players, shoulders, space);
+  const usual = defaultsForAll(width, height, isPortrait, players);
+  const clicks = placeClicks(width, isPortrait, usual, space.picture);
+  const { dpad, upper, lower, ...others } = places;
+  const stay = Object.values(others);
+  // at one place, whether the pad is shown or the buttons
+  const change = placeSwitch(width, height, isPortrait, [...stay, dpad, upper, lower, ...Object.values(clicks)], space);
+  applyMove(change, moved.switch, width, height);
+  if (!isOn) return Object.assign(places, { switch: change });
+  for (const [name, place] of Object.entries(clicks)) applyMove(place, moved[name], width, height);
+  const taken = [...stay, change, ...Object.values(clicks)];
+  const pad = placePad(width, height, isPortrait, usual.dpad, clicks, taken, space);
+  applyMove(pad, moved.pad, width, height);
+  return { ...others, pad, ...clicks, switch: change };
 }
 
 /** Wide and low screens get the controls on top of the game, at the sides. */

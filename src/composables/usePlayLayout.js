@@ -6,8 +6,9 @@ import { useSettingsStore } from "../stores/settings";
 /**
  * Where the picture and the touch controls go, for a screen with a game.
  * @param {() => string} [game] its cart, which may have moved controls of its own
+ * @param {() => ""|"on"|"off"} [trackpad] see placeControls
  */
-export function usePlayLayout(root, game = "") {
+export function usePlayLayout(root, game = "", trackpad = "") {
   const settings = useSettingsStore();
   const own = computed(() => settings.forGame(toValue(game)));
   const screen = reactive({ width: window.innerWidth, height: window.innerHeight });
@@ -38,10 +39,32 @@ export function usePlayLayout(root, game = "") {
     side: computed(() => Math.floor(Math.min(screen.width, screen.height))),
     /** True while a gamepad or keyboard is used. */
     hasButtons: computed(() => device.value === "gamepad" || device.value === "keyboard"),
-    /** Touch controls that the player moved. */
+    /**
+     * Touch controls that the player moved. What a trackpad adds or moves is
+     * kept apart, so the layout without one stays as it is.
+     */
     moved: computed({
-      get: () => own.value.controls[orientation.value] || {},
-      set: (value) => (own.value.controls = { ...own.value.controls, [orientation.value]: value }),
+      get() {
+        const usual = own.value.controls[orientation.value] || {};
+        const mode = toValue(trackpad);
+        if (!mode) return usual;
+        const pad = own.value.trackpadControls[orientation.value] || {};
+        if (mode === "on") return { ...usual, ...pad };
+        return pad.switch ? { ...usual, switch: pad.switch } : usual;
+      },
+      set(value) {
+        const keep = (key, places) => (own.value[key] = { ...own.value[key], [orientation.value]: places });
+        const mode = toValue(trackpad);
+        if (!mode) return keep("controls", value);
+        const usual = own.value.controls[orientation.value] || {};
+        if (mode === "on") {
+          return keep("trackpadControls", Object.fromEntries(Object.entries(value).filter(([name, at]) => at !== usual[name])));
+        }
+        const { switch: change, ...rest } = value;
+        const { switch: _, ...pad } = own.value.trackpadControls[orientation.value] || {};
+        keep("trackpadControls", change ? { ...pad, switch: change } : pad);
+        keep("controls", rest);
+      },
     }),
     rootClass: computed(() =>
       isPortrait.value && !settings.hideControls ? "pt-[max(env(safe-area-inset-top),30px)]" : "justify-center",
