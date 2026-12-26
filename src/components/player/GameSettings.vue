@@ -17,6 +17,9 @@
         :page="page"
         :game="game"
         :tap-button="tapButton"
+        :mouse-control="mouseControl"
+        :is-cursor-shown="isCursorShown"
+        @mouse-control="$emit('mouse-control', $event)"
         @open="$emit('open', $event)"
         @back="$emit('back')"
         @load="$emit('load', $event)"
@@ -40,8 +43,11 @@ const props = defineProps({
   side: { type: Number, required: true },
   // what a tap clicks in a game that reads the mouse, see SettingsPage
   tapButton: { type: Number, default: 0 },
+  // and how its mouse is used, see SettingsPage
+  mouseControl: { type: String, default: "" },
+  isCursorShown: Boolean,
 });
-defineEmits(["open", "back", "load", "move-controls", "tap-button"]);
+defineEmits(["open", "back", "load", "move-controls", "tap-button", "mouse-control"]);
 
 const showsPicture = computed(() => props.page === "screen");
 

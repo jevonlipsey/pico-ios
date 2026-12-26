@@ -154,6 +154,88 @@ function readMouse(source) {
   return asked.has("2") && !asked.has("1") ? "right" : "left";
 }
 
+const POSITION = /\bstat\s*\(\s*3[23]\s*\)/;
+const DRAWS = /(?<![\w.:])(?:spr|sspr|pset|sset|circ|circfill|oval|ovalfill|rect|rectfill|rrect|rrectfill|line|print|map|tline|mset)\s*(?=\()/g;
+const KEYWORDS = /\b(?:then|do|end|else|elseif|local|return|function|if|for|while|repeat|until)\b/;
+
+/** What is between the bracket at `from` and the one that closes it, split at its commas. */
+function bracketed(code, from) {
+  const parts = [];
+  let depth = 0;
+  let start = from + 1;
+  for (let i = from; i < code.length; i++) {
+    if ("([{".includes(code[i])) depth++;
+    else if (")]}".includes(code[i])) depth--;
+    if ((code[i] === "," && depth === 1) || !depth) {
+      parts.push(code.slice(start, i));
+      start = i + 1;
+      if (!depth) break;
+    }
+  }
+  return parts;
+}
+
+/** The values on the right of an "=", as far as they can be told apart. */
+function valuesAt(code, from) {
+  const open = /\s*\{/y;
+  open.lastIndex = from;
+  if (open.test(code)) return [bracketed(code, open.lastIndex - 1).join(",")];
+  const line = code.slice(from, from + 300).trimStart().split(/[\n;]/, 1)[0].split(KEYWORDS, 1)[0];
+  return line.split(/,(?![^([{]*[)\]}])/);
+}
+
+/**
+ * True if a cart clearly draws nothing where the mouse is: it reads the
+ * position, and what comes of it is in no call that draws. Names are followed
+ * through assignments, arguments and returns, without looking where they are
+ * from, so this errs on the side of a cursor being there.
+ */
+function hasNoCursor(source) {
+  if (!POSITION.test(source)) return false;
+  const code = usedCode(source.replace(NOT_CODE, (all, level, string) => (string ? '""' : " ")));
+  if (!POSITION.test(code)) return false;
+
+  const tainted = new Set();
+  const matches = (path, name) =>
+    name === path || name.startsWith(`${path}.`) || path.startsWith(`${name}.`) || (name[0] === "." && path.endsWith(name));
+  const isTainted = (text) =>
+    POSITION.test(text) ||
+    (text.match(/[a-z_]\w*(?:\.[a-z_]\w*)*/gi) || []).some((path) => [...tainted].some((name) => matches(path, name)));
+  const taint = (name) => {
+    tainted.add(name);
+    // a field may be read from the table by another name
+    if (name.includes(".")) tainted.add(name.slice(name.lastIndexOf(".")));
+  };
+
+  const assignments = [...code.matchAll(/((?:[a-z_][\w.]*\s*,\s*)*[a-z_][\w.]*)\s*(?:[-+*/\\%^]|\.\.)?=(?!=)/gi)];
+  const functions = readFunctions(code)
+    .filter(({ name }) => name)
+    .map((block) => {
+      const params = /\(([^)]*)\)/.exec(code.slice(block.start, block.start + 200))?.[1] ?? "";
+      const uses = code.matchAll(new RegExp(String.raw`(?<!function\s+(?:\w+[.:])?)\b${block.name}\s*(?=\()`, "g"));
+      const args = [...uses].map((use) => bracketed(code, use.index + use[0].length));
+      return { ...block, params: params.split(",").map((p) => p.trim()), args };
+    });
+
+  for (let round = 0, size = -1; size !== tainted.size && round < 8; round++) {
+    size = tainted.size;
+    for (const match of assignments) {
+      const right = valuesAt(code, match.index + match[0].length);
+      match[1].split(",").forEach((name, i) => isTainted(right[Math.min(i, right.length - 1)] || "") && taint(name.trim()));
+    }
+    for (const { name, start, end, params, args } of functions) {
+      for (const call of args) call.forEach((arg, i) => params[i] && isTainted(arg) && taint(params[i]));
+      const body = code.slice(start, end);
+      if ([...body.matchAll(/\breturn\b/g)].some((r) => isTainted(valuesAt(body, r.index + 6).join(",")))) taint(name);
+    }
+  }
+
+  const isDrawn = [...code.matchAll(DRAWS)].some((m) => isTainted(bracketed(code, m.index + m[0].length).join(",")));
+  // "?" is short for print
+  const isPrinted = [...code.matchAll(/^\s*\?([^\n]*)/gm)].some(([, args]) => isTainted(args));
+  return !isDrawn && !isPrinted;
+}
+
 /** What the library wants to know about a cart. */
 export function inspectCart(cart) {
   let code;
@@ -168,5 +250,6 @@ export function inspectCart(cart) {
     // carts opt in to mouse and keyboard with poke(0x5f2d, ...)
     devkit: /0x5f2d|24365/i.test(code),
     mouse: readMouse(code),
+    noCursor: hasNoCursor(code),
   };
 }

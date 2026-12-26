@@ -62,7 +62,10 @@ export async function prepareLaunch(library, id, { param } = {}) {
   // left if any of the carts asks for it, so right only when that is all they want
   const buttons = [...carts.values()].map((cart) => cart.info.mouse);
   const mouse = buttons.includes("left") ? "left" : buttons.includes("right") ? "right" : null;
-  const launch = { id, param, mouse, devkit: main.info.devkit, fetch: createFetch(library, id, bbsId) };
+  // our cursor shows by itself only where no cart that reads the mouse draws one
+  const pointing = [...carts.values()].filter((cart) => cart.info.mouse);
+  const noCursor = !!pointing.length && pointing.every((cart) => cart.info.noCursor);
+  const launch = { id, param, mouse, noCursor, devkit: main.info.devkit, fetch: createFetch(library, id, bbsId) };
   if (bbsId && usesBbs && !loadsFiles) return { ...launch, bbsId };
 
   const names = new Map();
