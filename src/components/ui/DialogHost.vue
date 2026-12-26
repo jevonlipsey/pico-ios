@@ -78,6 +78,9 @@ const { dialogs } = useDialogs();
 .dialog-panel [data-chosen] {
   background-color: rgb(168 85 247 / 0.55);
 }
+.dialog-panel [data-chosen].text-red-400 {
+  background-color: rgb(239 68 68 / 0.35);
+}
 @media (prefers-reduced-motion: reduce) {
   .dialog-dim.is-on,
   .dialog-enter-active .dialog-panel,
