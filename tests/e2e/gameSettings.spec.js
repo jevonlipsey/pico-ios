@@ -133,11 +133,11 @@ test("the picture can be different in one game, and goes with the game", async (
   await fx.click();
   await expect(fx).toContainText("Soft");
   await closeSettings(page);
-  await expect(page.locator('[data-testid="stage"] + canvas')).toHaveCount(1);
+  await expect(page.getByTestId("screen-fx")).toBeVisible();
   expect(await stored(page, "pico_shader")).toBeNull();
   await leave(page);
   await play(page, "Beta");
-  await expect(page.locator('[data-testid="stage"] + canvas')).toHaveCount(0);
+  await expect(page.getByTestId("screen-fx")).toBeHidden();
   await leave(page);
 
   // outside a game there is nothing to choose between
