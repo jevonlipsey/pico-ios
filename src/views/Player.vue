@@ -25,6 +25,8 @@
         @touchstart.prevent
       ></div>
 
+      <MouseCursor v-if="isCursorOn" ref="cursor" :side="side" :at="trackpad" />
+
       <!-- the label of the cover fills the square until the game is there, see flight.js -->
       <Transition name="handover">
         <div
@@ -95,6 +97,9 @@
         :players="settings.touchPlayers"
         :shoulders="shoulders"
         :picture="stage"
+        :trackpad="trackpad"
+        :trackpad-mode="trackpadMode"
+        @swap="isPadAside = !isPadAside"
         @menu="openMenu"
         @rewind="holdRewind"
         @fast="fastHeld = $event"
@@ -147,6 +152,8 @@
       @settings="openSettings"
       @tap-button="setTapButton"
       :tap-button="tapButton"
+      :mouse-control="mouseControl"
+      @mouse-control="setMouseControl"
       :start-at="menuStart"
     />
     <GameSettings
@@ -156,6 +163,9 @@
       :is-tall="isTall"
       :side="side"
       :tap-button="tapButton"
+      :mouse-control="mouseControl"
+      :is-cursor-shown="isCursorWanted"
+      @mouse-control="setMouseControl"
       @tap-button="setTapButton"
       @open="settingsPage = $event"
       @back="leaveSettingsPage"
@@ -171,6 +181,7 @@ import { onBeforeRouteLeave, useRouter } from "vue-router";
 import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
 import GameSettings from "../components/player/GameSettings.vue";
+import MouseCursor from "../components/player/MouseCursor.vue";
 import PauseMenu from "../components/player/PauseMenu.vue";
 import RewindPanel from "../components/player/RewindPanel.vue";
 import TouchControls from "../components/player/TouchControls.vue";
@@ -182,6 +193,7 @@ import { useToast } from "../composables/useToast";
 import { useGame } from "../engine/useGame";
 import { inputManager } from "../input/InputManager";
 import { TapMouse } from "../input/TapMouse";
+import { LEFT_CLICK, RIGHT_CLICK, Trackpad } from "../input/Trackpad";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
 import { flight, grab } from "../motion/flight";
@@ -193,6 +205,7 @@ import { useSettingsStore } from "../stores/settings";
 import { leaveBehind } from "../motion/ghost";
 import { countSession } from "../services/review";
 import { haptics } from "../utils/haptics";
+import { ImpactStyle } from "@capacitor/haptics";
 
 const props = defineProps({
   cart: { type: String, default: "" },
@@ -237,7 +250,78 @@ const { position: rewindAt, canRewind } = rewind;
 
 // the settings in effect for this game
 const own = computed(() => settings.forGame(props.cart));
-const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root, () => props.cart);
+// ------------------------------------------------------------------ mouse
+
+// "left" or "right" in a game that reads the mouse
+const mouse = computed(() => game.session.value?.launch.mouse ?? null);
+const mouseControl = computed(() => (mouse.value ? (settings.mouseControl[props.cart] ?? "tap") : ""));
+// the normal buttons are back for now, see the switch of the touch controls
+const isPadAside = ref(false);
+const trackpadMode = computed(() => {
+  if (mouseControl.value !== "trackpad") return "";
+  return isPadAside.value ? "off" : "on";
+});
+
+const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(
+  root,
+  () => props.cart,
+  () => trackpadMode.value,
+);
+
+const cursor = ref(null);
+// a gamepad moved the mouse, without a trackpad
+const isStickUsed = ref(false);
+// if our cursor belongs over this game: by itself only if it draws none
+const isCursorWanted = computed(() => settings.mouseCursor[props.cart] ?? !!game.session.value?.launch.noCursor);
+const isCursorOn = computed(
+  () =>
+    !!mouse.value &&
+    isRunning.value &&
+    !isMenuOpen.value &&
+    !rewindAt.value &&
+    (trackpadMode.value === "on" || isStickUsed.value) &&
+    isCursorWanted.value,
+);
+
+function sendMouse(x, y, buttons) {
+  // nothing is held down while the game stands or goes back
+  const isAway = isMenuOpen.value || !!rewindAt.value;
+  game.session.value?.setMouse(x, y, isAway ? 0 : buttons);
+  cursor.value?.move(x, y);
+}
+
+const trackpad = new Trackpad(sendMouse, {
+  speed: () => settings.trackpadSpeed,
+  onFeel: () => haptics.impact(ImpactStyle.Light),
+});
+const letGoOfMouse = () => {
+  tapMouse.reset();
+  trackpad.reset();
+  controls.value?.releaseMouse();
+};
+
+function setMouseControl(value) {
+  letGoOfMouse();
+  isPadAside.value = false;
+  settings.mouseControl = { ...settings.mouseControl, [props.cart]: value };
+  if (value !== "trackpad" || settings.trackpadHint) return;
+  settings.trackpadHint = true;
+  showToast("Tap to click, two fingers for right click", { duration: 4000 });
+}
+
+/** What a gamepad does to the mouse: its right stick, R1 and L1. */
+const canSteer = () => !!mouse.value && isRunning.value && !isMenuOpen.value && !rewindAt.value;
+function onStick(x, y) {
+  if (!canSteer()) return;
+  if (x || y) isStickUsed.value = true;
+  trackpad.stick(x, y, performance.now());
+}
+function onClick(button, isHeld) {
+  if (!isHeld) return trackpad.release(button, `pad${button}`);
+  if (!canSteer()) return;
+  isStickUsed.value = true;
+  trackpad.press(button, `pad${button}`);
+}
 
 // switched off in the settings, they fade instead of being gone
 watch(() => settings.hideControls, (hide) => hide && leaveBehind(deck.value, "looks-out"));
@@ -264,12 +348,14 @@ function onKey(e) {
   if (game.session.value?.launch.devkit) game.session.value.key(e.type, e);
 }
 
-const tapMouse = new TapMouse((x, y, buttons) => game.session.value?.setMouse(x, y, buttons));
+const tapMouse = new TapMouse((x, y, buttons) => {
+  trackpad.place(x, y);
+  sendMouse(x, y, buttons);
+});
 // 1 left or 2 right in a game that reads the mouse, else 0
 const tapButton = computed(() => {
-  const mouse = game.session.value?.launch.mouse;
-  if (!mouse) return 0;
-  return settings.tapButtons[props.cart] ?? (mouse === "right" ? 2 : 1);
+  if (!mouse.value) return 0;
+  return settings.tapButtons[props.cart] ?? (mouse.value === "right" ? 2 : 1);
 });
 const setTapButton = (button) => (settings.tapButtons = { ...settings.tapButtons, [props.cart]: button });
 
@@ -282,7 +368,19 @@ function onGameTouch(e) {
   const y = ((e.clientY - rect.top) / rect.height) * 128;
   const isHeld = e.type === "pointerdown" || e.type === "pointermove";
   // a real mouse says itself where it is and which button is down
-  if (e.pointerType === "mouse") return session.setMouse(x, y, isHeld ? e.buttons & 3 : 0);
+  if (e.pointerType === "mouse") {
+    trackpad.place(x, y);
+    return sendMouse(x, y, isHeld ? e.buttons & 3 : 0);
+  }
+  if (e.type === "pointerdown") isStickUsed.value = false;
+  // with the trackpad the picture is more of it. taps beside it are no touches of it
+  if (trackpadMode.value === "on") {
+    const isInside = x >= 0 && x <= 128 && y >= 0 && y <= 128;
+    if (e.type === "pointerdown" && isInside) trackpad.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+    else if (e.type === "pointermove") trackpad.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+    else if (e.type !== "pointerdown") trackpad.up(e.pointerId, e.timeStamp, e.type === "pointercancel");
+    return;
+  }
   if (e.type === "pointerdown") tapMouse.down(e.pointerId, x, y, tapButton.value || 1, !!tapButton.value);
   else if (e.type === "pointermove") tapMouse.move(e.pointerId, x, y);
   else tapMouse.up(e.pointerId);
@@ -300,16 +398,27 @@ onMounted(() => {
       // in games that are typed into, backspace is only that
       if (event === "rewind-on" && !(game.session.value?.launch.devkit && inputManager.device === "keyboard")) holdRewind(true);
       if (event === "rewind-off") holdRewind(false);
+      if (event.startsWith("click-")) onClick(LEFT_CLICK, event === "click-on");
+      if (event.startsWith("altclick-")) onClick(RIGHT_CLICK, event === "altclick-on");
     },
+    wantsMouse: () => !!mouse.value && isRunning.value,
+    onStick,
   });
   window.addEventListener("pointerdown", unlock, true);
   window.addEventListener("touchend", unlock, true);
   window.addEventListener("keydown", unlock, true);
+  // whatever is held when the app is left or turned is let go of
+  window.addEventListener("blur", letGoOfMouse);
+  window.addEventListener("resize", letGoOfMouse);
+  document.addEventListener("visibilitychange", letGoOfMouse);
   store.setQuiet(true);
 });
 
 onUnmounted(() => {
-  tapMouse.reset();
+  letGoOfMouse();
+  window.removeEventListener("blur", letGoOfMouse);
+  window.removeEventListener("resize", letGoOfMouse);
+  document.removeEventListener("visibilitychange", letGoOfMouse);
   removeLayer?.();
   window.removeEventListener("pointerdown", unlock, true);
   window.removeEventListener("touchend", unlock, true);
@@ -325,7 +434,9 @@ const isCurrent = (cart) => router.currentRoute.value.query.cart === cart;
 async function start() {
   if (!props.cart) return router.replace("/");
   isLeaving = false;
-  tapMouse.reset();
+  letGoOfMouse();
+  trackpad.place(64, 64);
+  isPadAside.value = isStickUsed.value = false;
   isMenuOpen.value = false;
   isRewindOpen.value = false;
   isEditing.value = false;
@@ -423,7 +534,7 @@ function openMenu() {
   }
   if (isMenuOpen.value || isRewindOpen.value) return;
   rewind.cancel();
-  tapMouse.reset();
+  letGoOfMouse();
   menuStart.value = "";
   game.session.value.pause("menu");
   isMenuOpen.value = true;
@@ -475,6 +586,7 @@ async function undoLoad() {
 
 async function restart() {
   isMenuOpen.value = false;
+  trackpad.place(64, 64);
   await game.restart();
   if (status.value === "failed") askAfterFailure();
 }
@@ -517,7 +629,9 @@ const shoulders = computed(() => (settings.rewind ? ["rewind", "fast"] : ["fast"
 
 function holdRewind(isHeld) {
   if (!isHeld) return rewind.release();
-  if (isRunning.value && !isMenuOpen.value && !isRewindOpen.value) rewind.hold();
+  if (!isRunning.value || isMenuOpen.value || isRewindOpen.value) return;
+  letGoOfMouse();
+  rewind.hold();
 }
 
 function openRewind() {

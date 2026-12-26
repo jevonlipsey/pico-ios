@@ -54,8 +54,12 @@ const props = defineProps({
   game: { type: String, default: "" },
   // what a tap clicks in a game that reads the mouse, 1 left or 2 right, else 0
   tapButton: { type: Number, default: 0 },
+  // "tap" or "trackpad" in such a game, else empty
+  mouseControl: { type: String, default: "" },
+  // if our cursor is shown over it
+  isCursorShown: Boolean,
 });
-const emit = defineEmits(["open", "back", "load", "move-controls", "tap-button"]);
+const emit = defineEmits(["open", "back", "load", "move-controls", "tap-button", "mouse-control"]);
 
 const version = __APP_VERSION__;
 const router = useRouter();
@@ -82,10 +86,10 @@ const toggle = (key, label, about) => ({
   isOn: holderOf(key)[key],
   run: () => (holderOf(key)[key] = !holderOf(key)[key]),
 });
-const slider = (key, label, min, about) => ({
+const slider = (key, label, min, about, max = 1) => ({
   label,
   about,
-  slider: { value: holderOf(key)[key], min, max: 1, step: 0.1 },
+  slider: { value: holderOf(key)[key], min, max, step: 0.1 },
   set: (value) => (holderOf(key)[key] = value),
 });
 
@@ -184,7 +188,27 @@ const PAGES = {
                   message: "They are moved on top of a game. While one runs, open the pause menu, then Settings and Controls.",
                 }),
         },
-        ...(props.tapButton
+        ...(props.mouseControl
+          ? [
+              {
+                label: "Mouse control",
+                about: "Saved for this game",
+                value: props.mouseControl === "trackpad" ? "Trackpad" : "Tap",
+                run: () => emit("mouse-control", props.mouseControl === "trackpad" ? "tap" : "trackpad"),
+              },
+            ]
+          : []),
+        ...(props.mouseControl === "trackpad"
+          ? [
+              {
+                label: "Show cursor",
+                about: "A pointer over the game, saved for this game",
+                isOn: props.isCursorShown,
+                run: () => (settings.mouseCursor = { ...settings.mouseCursor, [props.game]: !props.isCursorShown }),
+              },
+            ]
+          : []),
+        ...(props.tapButton && props.mouseControl !== "trackpad"
           ? [
               {
                 label: "Tap on the picture",
@@ -196,6 +220,7 @@ const PAGES = {
           : []),
       ],
       [
+        ...(props.mouseControl === "trackpad" ? [slider("trackpadSpeed", "Trackpad speed", 0.5, "", 2)] : []),
         toggle("haptics", "Haptic feedback", "Vibrate when on-screen buttons are pressed"),
         toggle("hideControls", "Hide on-screen controls", "For use with a gamepad or keyboard"),
         openPage("input", "Keyboard", "Change key assignments"),

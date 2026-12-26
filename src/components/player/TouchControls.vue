@@ -18,7 +18,16 @@
     <!-- as high as what the system has at the top -->
     <i ref="notch" class="absolute top-0 w-px h-[env(safe-area-inset-top)] invisible"></i>
     <template v-if="places">
-      <template v-for="pad in pads" :key="pad.player">
+      <TrackpadParts
+        v-if="trackpadMode"
+        ref="parts"
+        :places="places"
+        :skin="skin"
+        :clicking="clicking"
+        :is-touched="isTouched"
+        :is-switching="isSwitching"
+      />
+      <template v-for="pad in shownPads" :key="pad.player">
         <!-- directions -->
         <div class="control" :class="{ 'is-flat': skin === 'pixel', 'is-thumbed': sticks[pad.player].held }" :style="styleOf(pad.dpad)" :data-control="pad.dpad">
           <!-- the pixel look is drawn in whole pixels, see pixelArt.js -->
@@ -191,6 +200,7 @@ import { directionOf } from "../../input/direction";
 import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
 import { leaveBehind } from "../../motion/ghost";
+import { LEFT_CLICK, RIGHT_CLICK } from "../../input/Trackpad";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
 import {
@@ -205,6 +215,7 @@ import {
   WIND_GLYPHS,
 } from "./buttonSkins";
 import { PIXEL_PILL, pixelButton, pixelDpad, pixelShoulder, pixelStick } from "./pixelArt";
+import TrackpadParts, { HOLD_TIME } from "./TrackpadParts.vue";
 
 const props = defineProps({
   isPortrait: Boolean,
@@ -219,8 +230,12 @@ const props = defineProps({
   picture: { type: Object, default: null },
   // the cart, which may have settings of its own
   game: { type: String, default: "" },
+  // the mouse of the game, see input/Trackpad.js
+  trackpad: { type: Object, default: null },
+  // if it is used here: "on", "off" while the normal buttons are back, or ""
+  trackpadMode: { type: String, default: "" },
 });
-const emit = defineEmits(["menu", "game-touch", "rewind", "fast"]);
+const emit = defineEmits(["menu", "game-touch", "rewind", "fast", "swap"]);
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const DIRECTIONS = LEFT | RIGHT | UP | DOWN;
@@ -275,8 +290,10 @@ const pads = computed(() =>
   })),
 );
 const places = computed(() =>
-  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.shoulders, space) : null,
+  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.shoulders, space, props.trackpadMode) : null,
 );
+// with the trackpad the first player has no directions, O and X
+const shownPads = computed(() => (places.value ? pads.value.filter((pad) => places.value[pad.dpad]) : []));
 const styleOf = (name) => {
   const { x, y, width, height } = places.value[name];
   return {
@@ -314,7 +331,7 @@ const buttonClass = ({ label }, isPressed) => {
 const art = computed(() => {
   const made = {};
   if (skin.value !== "pixel" || !places.value) return made;
-  for (const { dpad, buttons } of pads.value) {
+  for (const { dpad, buttons } of shownPads.value) {
     made[dpad] = (own.value.useJoystick ? pixelStick : pixelDpad)(places.value[dpad].width);
     for (const { name } of buttons) made[name] = pixelButton(buttonSize(name).size, buttonSize(name).pixel);
   }
@@ -379,6 +396,30 @@ function wind(name, isHeld) {
   emit(name, isHeld);
 }
 
+// what the trackpad parts show
+const parts = ref(null);
+const clicking = reactive({ clickleft: false, clickright: false });
+const isTouched = ref(false);
+const isSwitching = ref(false);
+let switchTimer = null;
+
+function holdSwitch(isHeld) {
+  clearTimeout(switchTimer);
+  if (isHeld && !isSwitching.value) haptics.impact(ImpactStyle.Light);
+  isSwitching.value = isHeld;
+  if (!isHeld) return;
+  switchTimer = setTimeout(() => {
+    haptics.impact(ImpactStyle.Heavy);
+    releaseAll();
+    emit("swap");
+  }, HOLD_TIME);
+}
+
+const moveDot = (point) => {
+  const { x, y, width, height } = places.value.pad;
+  parts.value?.moveDot(point.x - x + width / 2, point.y - y + height / 2);
+};
+
 // ---------------------------------------------------------------- touches
 
 // pointer id -> what that finger does until it is lifted
@@ -406,6 +447,17 @@ function onDown(e) {
   fingers.set(e.pointerId, finger);
   if (finger.role === "menu" || finger.role === "start") held.value = finger.role;
   if (finger.role === "wind") wind(finger.name, true);
+  if (finger.role === "switch") holdSwitch(true);
+  if (finger.role === "pad") {
+    isTouched.value = true;
+    moveDot(point);
+    props.trackpad.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+  }
+  if (finger.role === "click") {
+    clicking[finger.name] = true;
+    haptics.impact(ImpactStyle.Light);
+    props.trackpad.press(finger.bit, `finger${e.pointerId}`);
+  }
   update(finger, point);
 }
 
@@ -414,12 +466,17 @@ function grab(point) {
   const { menu, start } = places.value;
   if (isIn(point, menu, 4)) return { role: "menu" };
   if (isIn(point, start, 4)) return { role: "start", player: players.value[0], bits: PAUSE };
+  const { switch: change, pad, clickleft, clickright } = places.value;
+  if (change && isIn(point, change, 4)) return { role: "switch" };
   // exact hits first, because the controls of two players can be close
   for (const slop of [0, SLOP]) {
     // only for fingers that start there: a thumb that slides up does nothing
     const shoulder = slop && props.shoulders.find((name) => isNearest(point, name));
     if (shoulder) return { role: "wind", name: shoulder };
-    for (const { player, dpad: dpadName, buttons } of pads.value) {
+    if (clickleft && isIn(point, clickleft, slop)) return { role: "click", name: "clickleft", bit: LEFT_CLICK };
+    if (clickright && isIn(point, clickright, slop)) return { role: "click", name: "clickright", bit: RIGHT_CLICK };
+    if (pad && isIn(point, pad, slop / 2)) return { role: "pad" };
+    for (const { player, dpad: dpadName, buttons } of shownPads.value) {
       const dpad = places.value[dpadName];
       const isFree = ![...fingers.values()].some((f) => f.role === "dpad" && f.player === player);
       if (isFree && isIn(point, dpad, slop)) {
@@ -432,7 +489,7 @@ function grab(point) {
     }
   }
   // between the two, from where a thumb may roll onto one of them
-  for (const { player, buttons } of pads.value) {
+  for (const { player, buttons } of shownPads.value) {
     if (isBetween(point, ...buttons.map(({ name }) => places.value[name]))) return { role: "buttons", player, buttons };
   }
   return null;
@@ -457,8 +514,15 @@ function isBetween(point, a, b) {
 
 function onMove(e) {
   const finger = fingers.get(e.pointerId);
-  if (finger) update(finger, at(e));
-  else emit("game-touch", e);
+  if (!finger) return emit("game-touch", e);
+  const point = at(e);
+  if (finger.role === "pad") {
+    moveDot(point);
+    props.trackpad.move(e.pointerId, e.clientX, e.clientY, e.timeStamp);
+  }
+  // a thumb that slides off the switch did not mean it
+  if (finger.role === "switch" && !isIn(point, places.value.switch, 16)) holdSwitch(false);
+  update(finger, point);
 }
 
 function onUp(e) {
@@ -471,6 +535,15 @@ function onUp(e) {
   if (finger.role === "dpad") Object.assign(sticks[finger.player], { x: 0, y: 0, held: false });
   if (finger.role === held.value) held.value = "";
   if (finger.role === "wind") letGo(finger.name);
+  if (finger.role === "switch") holdSwitch(false);
+  if (finger.role === "pad") {
+    props.trackpad.up(e.pointerId, e.timeStamp, e.type !== "pointerup");
+    isTouched.value = isAnyOn("pad");
+  }
+  if (finger.role === "click") {
+    props.trackpad.release(finger.bit, `finger${e.pointerId}`);
+    clicking[finger.name] = isAnyOn("click", finger.name);
+  }
   send();
   if (finger.role === "menu" && e.type === "pointerup" && isIn(at(e), places.value.menu, 20)) {
     haptics.impact(ImpactStyle.Heavy);
@@ -525,6 +598,8 @@ function send() {
   });
 }
 
+const isAnyOn = (role, name) => [...fingers.values()].some((finger) => finger.role === role && finger.name === name);
+
 /** Two fingers may have been on it. */
 function letGo(name) {
   if (![...fingers.values()].some((finger) => finger.name === name)) wind(name, false);
@@ -535,11 +610,14 @@ function releaseAll() {
   for (const name of Object.keys(wound)) wind(name, false);
   held.value = "";
   for (const stick of sticks) Object.assign(stick, { x: 0, y: 0, held: false });
+  clicking.clickleft = clicking.clickright = isTouched.value = false;
+  holdSwitch(false);
+  props.trackpad?.reset();
   send();
 }
-watch(players, releaseAll);
-// from one look to another, the old one fades over the new one
-watch([skin, () => own.value.useJoystick], () => leaveBehind(area.value, "looks-out"));
+watch([players, () => props.trackpadMode], releaseAll);
+// from one look to another, the old one fades over the new one. to the trackpad and back too
+watch([skin, () => own.value.useJoystick, () => props.trackpadMode], () => leaveBehind(area.value, "looks-out"));
 
 const measure = () => {
   size.width = area.value.clientWidth;
@@ -572,7 +650,13 @@ onUnmounted(() => {
   releaseAll();
 });
 
-defineExpose({ places, size });
+/** The fingers on the pad and the click buttons no longer count, like after a menu. */
+function releaseMouse() {
+  for (const [id, finger] of fingers) if (finger.role === "pad" || finger.role === "click") fingers.delete(id);
+  clicking.clickleft = clicking.clickright = isTouched.value = false;
+}
+
+defineExpose({ places, size, releaseMouse });
 </script>
 
 <style scoped>

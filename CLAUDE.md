@@ -36,7 +36,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | `src/saves/` | Save states, their file format, and the copy of `cartdata` |
 | `src/sync/` | Sync through a folder. `Sync.js` is the algorithm, `folder.js` the native side |
 | `src/nearby/` | Playing together: `HostRoom`, `GuestSeat`, their messages, and `transport.js` (native on iOS, `tabs.js` in the browser) |
-| `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places), `TapMouse.js` (taps as mouse clicks) |
+| `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places), `TapMouse.js` (taps as mouse clicks), `Trackpad.js` |
 | `src/services/` | Storage, BBS, games from the web (`web.js`), deep links, pickers, share, backup |
 | `src/motion/` | Springs, see Motion |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
@@ -80,6 +80,9 @@ Rewind and fast forward are shoulder buttons. `placeShoulders` in `input/layout.
 - While a game runs, nothing that is not touched moves. No blur over a running game.
 - `isCalm()` and the rule at the end of `style.css` are for Reduce Motion: things then fade or are just there.
 - `motion/screens.js` moves the routes in `App.vue` (push and back like iOS), `motion/flight.js` the cover between its card (`data-game`) and the game's square. A screen needs exactly one root element, without a comment beside it.
+
+### Trackpad
+"Mouse control: Trackpad" is per game (`pico_mouse_control`), only where `launch.mouse` says the cart reads the mouse. `input/Trackpad.js` holds the cursor and does taps, drags, the click buttons and the right stick (R1 and L1 click, also with Tap, which only mouse games ask `InputManager` for). `placeControls` with "on" swaps the first player's D-pad, O and X for a pad and two buttons and adds a switch back, which "off" keeps. Moves of those are in `pico_trackpad_controls`, so the normal layout never changes. Our own cursor (`MouseCursor.vue`) shows by itself only if `inspect.js` is sure that the cart draws none. Everything that interrupts a game goes through `letGoOfMouse` in `Player.vue`.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.

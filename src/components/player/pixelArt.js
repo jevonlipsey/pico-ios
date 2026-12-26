@@ -109,4 +109,21 @@ export function pixelShoulder(width, height, cell, isRight) {
   return { rim: shape(0), face: shape(cell) };
 }
 
+/** The trackpad: all corners round, with a rim and an edge around its face. */
+export function pixelPad(width, height, cell = 2) {
+  const radius = 9 * cell;
+  const shape = (inset) => {
+    const [w, h] = [width - 2 * inset, height - 2 * inset];
+    let path = "";
+    for (let y = 0; y < h; y += cell) {
+      const tall = Math.min(cell, h - y);
+      const dy = Math.max(0, radius - inset - Math.min(y, h - y - tall) - cell / 2);
+      const near = Math.round((radius - inset - Math.sqrt((radius - inset) ** 2 - dy * dy)) / cell) * cell;
+      path += rect(inset + near, inset + y, w - 2 * near, tall);
+    }
+    return path;
+  };
+  return { width, height, rim: shape(0), edge: shape(cell), face: shape(2 * cell) };
+}
+
 export const PIXEL_PILL = { width: 48, height: 16, rim: capsule(48, 16, 2, 0), face: capsule(44, 12, 2, 2) };

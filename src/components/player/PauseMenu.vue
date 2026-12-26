@@ -59,11 +59,13 @@ const props = defineProps({
   together: { type: String, default: "" },
   // what a tap clicks in a mouse game, 1 left or 2 right. 0 in other games
   tapButton: { type: Number, default: 0 },
+  // "tap" or "trackpad" in a mouse game, empty in other games
+  mouseControl: { type: String, default: "" },
   // where to begin, when coming back from the settings
   startAt: { type: String, default: "" },
 });
 const emit = defineEmits([
-  "resume", "save", "load", "undo", "rewind", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
+  "resume", "save", "load", "undo", "rewind", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button", "mouse-control",
 ]);
 
 const page = ref("main");
@@ -100,7 +102,12 @@ const items = computed(() => {
     undo,
     props.canRewind && { label: "Rewind", run: () => emit("rewind") },
     props.hasOthers && { label: "Next game", run: () => emit("switch", "next") },
-    props.tapButton && {
+    props.mouseControl && {
+      label: "Mouse:",
+      value: props.mouseControl,
+      run: () => emit("mouse-control", props.mouseControl === "trackpad" ? "tap" : "trackpad"),
+    },
+    props.tapButton && props.mouseControl !== "trackpad" && {
       label: "Tap:",
       value: props.tapButton === 2 ? "right" : "left",
       after: " click",

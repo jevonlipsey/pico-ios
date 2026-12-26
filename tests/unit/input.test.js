@@ -343,6 +343,74 @@ describe("places of the touch controls", () => {
     expect(alone.fast).toEqual(placeControls(...area, {}, [0], SHOULDERS, space).fast);
   });
 
+  describe("with a trackpad", () => {
+    const PAD = ["pad", "clickleft", "clickright"];
+    const covers = (a, b) => overlaps(a, b) && a !== b;
+    const inside = (place, [width, height]) =>
+      place.x - place.width / 2 >= -0.1 &&
+      place.x + place.width / 2 <= width + 0.1 &&
+      place.y - place.height / 2 >= -0.1 &&
+      place.y + place.height / 2 <= height + 0.1;
+
+    it.each(SCREENS)("nothing overlaps, and the picture stays free: %s", (name, width, height, insets) => {
+      const { area, space } = screen(width, height, insets);
+      const usual = placeControls(...area, {}, [0], SHOULDERS, space);
+      const on = placeControls(...area, {}, [0], SHOULDERS, space, "on");
+      const off = placeControls(...area, {}, [0], SHOULDERS, space, "off");
+      expect(Object.keys(on).sort()).toEqual(["clickleft", "clickright", "fast", "menu", "pad", "rewind", "start", "switch"]);
+      // what stays is where it was, and the switch is at one place
+      for (const stays of ["menu", "start", "rewind", "fast"]) expect(on[stays]).toEqual(usual[stays]);
+      expect(off).toEqual({ ...usual, switch: on.switch });
+      for (const places of [on, off]) {
+        const all = Object.entries(places);
+        for (const [a, place] of all) {
+          expect(inside(place, area), a).toBe(true);
+          for (const [b, other] of all) {
+            // O and X are close, as before
+            if (a !== b && ![a, b].every((n) => ["upper", "lower"].includes(n))) expect(covers(place, other), `${a} ${b}`).toBe(false);
+          }
+        }
+      }
+      for (const control of [...PAD, "switch"]) expect(overlaps(on[control], space.picture), control).toBe(false);
+      // comfortable, and no larger than that
+      expect(on.pad.width).toBeGreaterThanOrEqual(72);
+      expect(on.pad.height).toBeGreaterThanOrEqual(72);
+      expect(on.pad.width).toBeLessThanOrEqual(usual.dpad.width * 1.2 + 0.1);
+      expect(on.pad.height).toBeLessThanOrEqual(usual.dpad.width * 1.1 + 0.1);
+      expect(on.clickleft.width).toBeGreaterThanOrEqual(40);
+      expect(on.clickleft.width).toBeLessThanOrEqual(usual.lower.width);
+      // the pad is left of the buttons, the left click not right of the right one
+      expect(on.pad.x).toBeLessThan(on.clickleft.x);
+      expect(on.clickleft.x).toBeLessThanOrEqual(on.clickright.x);
+    });
+
+    it("leaves room with up to 4 players too", () => {
+      for (const [, width, height, insets] of SCREENS) {
+        const { area, space } = screen(width, height, insets);
+        for (const players of [[0, 1], [0, 1, 2], [0, 1, 2, 3]]) {
+          const places = placeControls(...area, {}, players, SHOULDERS, space, "on");
+          expect(places.dpad).toBeUndefined();
+          expect(places["p2.dpad"]).toBeDefined();
+          for (const control of [...PAD, "switch"]) {
+            expect(inside(places[control], area)).toBe(true);
+          }
+        }
+      }
+    });
+
+    it("can be moved and made smaller, and rewind and fast forward stay where they are", () => {
+      const { area, space } = screen(393, 852, phone);
+      const moved = { pad: { x: 0.5, y: 0.5, scale: 0.5 }, switch: { x: 0.5, y: 0.9 }, clickleft: { scale: 1.5 } };
+      const usual = placeControls(...area, {}, [0], SHOULDERS, space, "on");
+      const places = placeControls(...area, moved, [0], SHOULDERS, space, "on");
+      expect(places.pad.x).toBeCloseTo(area[0] / 2);
+      expect(places.pad.width).toBeCloseTo(usual.pad.width / 2, -1);
+      expect(places.switch.y).toBeCloseTo(area[1] * 0.9);
+      expect(places.clickleft.width).toBeCloseTo(usual.clickleft.width * 1.5);
+      expect([places.rewind, places.fast]).toEqual([usual.rewind, usual.fast]);
+    });
+  });
+
   const overlaps = (a, b) =>
     Math.abs(a.x - b.x) < (a.width + b.width) / 2 - 1 && Math.abs(a.y - b.y) < (a.height + b.height) / 2 - 1;
 

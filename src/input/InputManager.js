@@ -1,11 +1,12 @@
 import { DEFAULT_KEYMAP, PicoButton } from "./buttons";
+import { DEAD_ZONE } from "./Trackpad";
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const STICK = 0.35;
 const REPEAT_DELAY = 400;
 const REPEAT_RATE = 100;
 // events of a game that also tell when they end
-const HOLDS = ["fast", "rewind"];
+const HOLDS = ["fast", "rewind", "click", "altclick"];
 const MOVES = ["nav-up", "nav-down", "nav-left", "nav-right"];
 
 const isTextField = (el) =>
@@ -43,7 +44,9 @@ function readGamepad(pad) {
  *   nav-right, confirm, back, edit, previous, next
  * - addGameLayer({ onButtons, onEvent, onKey }): onButtons gets a bitmask for
  *   each of the eight players, onEvent gets menu, and fast-on, fast-off,
- *   rewind-on and rewind-off for what works while it is held
+ *   rewind-on and rewind-off for what works while it is held. A game that
+ *   reads the mouse says so with wantsMouse(), and then gets the right stick in
+ *   onStick(x, y), and click and altclick for R1 and L1
  *
  * When the top layer changes, whatever is held down then has to be released
  * before it counts again. So one press never does two things.
@@ -222,6 +225,15 @@ export class InputManager {
 
   // ---------------------------------------------------------------- reading
 
+  /** The right stick of the first gamepad that pushes it. */
+  readStick() {
+    for (const pad of navigator.getGamepads?.() || []) {
+      const [, , x = 0, y = 0] = (pad?.connected && pad.axes) || [];
+      if (Math.hypot(x, y) > DEAD_ZONE) return [x, y];
+    }
+    return [0, 0];
+  }
+
   gamepads() {
     const pads = navigator.getGamepads?.() || [];
     return [...pads].filter((pad) => pad?.connected && pad.buttons.length).map(readGamepad);
@@ -258,6 +270,10 @@ export class InputManager {
       add("menu", any("select") || this.keys.has("Escape"));
       add("fast", any("r2") || this.keys.has("Tab"));
       add("rewind", any("l2") || this.keys.has("Backspace"));
+      if (this.top.game.wantsMouse?.()) {
+        add("click", any("r1"));
+        add("altclick", any("l1"));
+      }
       return events;
     }
     add("nav-up", any("up") || keys & UP);
@@ -296,6 +312,11 @@ export class InputManager {
         masks[i] &= ~this.blockedButtons[i];
       });
       top.game.onButtons(masks);
+      if (top.game.wantsMouse?.()) {
+        const [x, y] = this.readStick();
+        if (x || y) this.setDevice("gamepad");
+        top.game.onStick(x, y);
+      }
     }
 
     const time = performance.now();
