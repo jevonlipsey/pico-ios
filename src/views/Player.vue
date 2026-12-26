@@ -75,7 +75,8 @@
     <!-- below the game, or on top of it in landscape -->
     <div
       v-if="!settings.hideControls"
-      class="transition-opacity duration-300"
+      ref="deck"
+      class="[transition:opacity_var(--fade)]"
       :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons && !isEditing && !settingsPage }]"
     >
       <TouchControls
@@ -181,6 +182,7 @@ import { picker } from "../services/picker";
 import { share } from "../services/share";
 import { useLibraryStore } from "../stores/library";
 import { useSettingsStore } from "../stores/settings";
+import { leaveBehind } from "../motion/ghost";
 import { countSession } from "../services/review";
 import { haptics } from "../utils/haptics";
 
@@ -200,6 +202,7 @@ let isLeaving = false;
 const root = ref(null);
 const stage = ref(null);
 const controls = ref(null);
+const deck = ref(null);
 const isMenuOpen = ref(false);
 const isEditing = ref(false);
 // going back with the slider, from the menu
@@ -227,6 +230,9 @@ const { position: rewindAt, canRewind } = rewind;
 // the settings in effect for this game
 const own = computed(() => settings.forGame(props.cart));
 const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root, () => props.cart);
+
+// switched off in the settings, they fade instead of being gone
+watch(() => settings.hideControls, (hide) => hide && leaveBehind(deck.value, "looks-out"));
 
 // ------------------------------------------------------- playing together
 

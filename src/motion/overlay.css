@@ -58,7 +58,7 @@
   animation: none !important;
   transition: none !important;
 }
-.ghost .roll-out {
+.ghost .roll-leave-active {
   display: none;
 }
 
@@ -165,7 +165,8 @@
 .boxes-in {
   animation: come var(--fade) backwards;
 }
-.ghost.editor-out {
+.ghost.editor-out,
+.ghost.looks-out {
   animation: go var(--out) both;
 }
 

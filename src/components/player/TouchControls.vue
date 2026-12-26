@@ -190,6 +190,7 @@ import { PicoButton } from "../../input/buttons";
 import { directionOf } from "../../input/direction";
 import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
+import { leaveBehind } from "../../motion/ghost";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
 import {
@@ -537,6 +538,8 @@ function releaseAll() {
   send();
 }
 watch(players, releaseAll);
+// from one look to another, the old one fades over the new one
+watch([skin, () => own.value.useJoystick], () => leaveBehind(area.value, "looks-out"));
 
 const measure = () => {
   size.width = area.value.clientWidth;

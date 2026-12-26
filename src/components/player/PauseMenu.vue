@@ -26,7 +26,7 @@
           :style="{ '--i': index }"
           @click="item.run"
         >
-          {{ item.label }}<template v-if="item.value">{{ " " }}<Roll :value="item.value" /></template>{{ item.after }}
+          {{ item.label }}<template v-if="item.value">{{ " " }}<RollText class="[text-indent:0] [clip-path:inset(0_-1em)]" :text="item.value" /></template>{{ item.after }}
         </button>
       </div>
     </div>
@@ -42,7 +42,7 @@ import { haptics } from "../../utils/haptics";
 import { useNavigation } from "../../composables/useNavigation";
 import { states } from "../../saves/states";
 import SaveList from "../SaveList.vue";
-import Roll from "./Roll.vue";
+import RollText from "../ui/RollText.vue";
 
 const props = defineProps({
   gameId: { type: String, required: true },

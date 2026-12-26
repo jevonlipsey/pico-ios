@@ -16,7 +16,7 @@
       </div>
       <div
         v-if="!settings.hideControls"
-        class="transition-opacity duration-300"
+        class="[transition:opacity_var(--fade)]"
         :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons }]"
       >
         <TouchControls :is-portrait="isPortrait" :moved="moved" @menu="askToLeave" />

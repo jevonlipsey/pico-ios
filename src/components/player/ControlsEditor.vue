@@ -211,6 +211,8 @@ onUnmounted(putDown);
 
 function onDown(e, name) {
   putDown();
+  // a mouse may let go far from the box, a finger is captured anyway
+  e.target.setPointerCapture?.(e.pointerId);
   selected.value = name;
   const { x, y } = props.places[name];
   dragging.value = { name, dx: x - e.clientX, dy: y - e.clientY };
