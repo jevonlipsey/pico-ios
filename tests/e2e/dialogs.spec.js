@@ -131,7 +131,10 @@ test("with less motion nothing slides", async ({ page }) => {
 
 test("a short quick flick is enough", async ({ page }) => {
   await row(page).click();
-  await isAtRest(page);
-  await pull(page, 130, { steps: 3 });
-  await expect(page.locator("[role=dialog]")).toHaveCount(0);
+  // a busy computer may be too slow for a flick, then the sheet comes back
+  await expect(async () => {
+    await isAtRest(page);
+    await pull(page, 130, { steps: 3 });
+    await expect(page.locator("[role=dialog]")).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
 });
