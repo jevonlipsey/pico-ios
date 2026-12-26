@@ -261,7 +261,7 @@ const art = computed(() => {
   const made = {};
   if (skin.value !== "pixel" || !places.value) return made;
   for (const { dpad, buttons } of pads.value) {
-    made[dpad] = (settings.useJoystick ? pixelStick : pixelDpad)(places.value[dpad].width);
+    made[dpad] = (own.value.useJoystick ? pixelStick : pixelDpad)(places.value[dpad].width);
     for (const { name } of buttons) made[name] = pixelButton(buttonSize(name).size, buttonSize(name).pixel);
   }
   return made;
