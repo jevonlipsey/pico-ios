@@ -280,6 +280,7 @@ const trackpad = new Trackpad(sendMouse, {
 const letGoOfMouse = () => {
   tapMouse.reset();
   trackpad.reset();
+  controls.value?.releaseMouse();
 };
 
 function setMouseControl(value) {

@@ -635,7 +635,13 @@ onUnmounted(() => {
   releaseAll();
 });
 
-defineExpose({ places, size });
+/** The fingers on the pad and the click buttons no longer count, like after a menu. */
+function releaseMouse() {
+  for (const [id, finger] of fingers) if (finger.role === "pad" || finger.role === "click") fingers.delete(id);
+  clicking.clickleft = clicking.clickright = isTouched.value = false;
+}
+
+defineExpose({ places, size, releaseMouse });
 </script>
 
 <style scoped>

@@ -290,11 +290,15 @@ function withTrackpad(width, height, isPortrait, moved, players, shoulders, spac
   const stay = Object.values(others);
   // at one place, whether the pad is shown or the buttons
   const change = placeSwitch(width, height, isPortrait, [...stay, dpad, upper, lower, ...Object.values(clicks)], space);
-  applyMove(change, moved.switch, width, height);
-  if (!isOn) return Object.assign(places, { switch: change });
-  for (const [name, place] of Object.entries(clicks)) applyMove(place, moved[name], width, height);
+  if (!isOn) {
+    applyMove(change, moved.switch, width, height);
+    return Object.assign(places, { switch: change });
+  }
+  // the room for the pad is what the others leave before they are moved, so it keeps its size
   const taken = [...stay, change, ...Object.values(clicks)];
   const pad = placePad(width, height, isPortrait, usual.dpad, clicks, taken, space);
+  applyMove(change, moved.switch, width, height);
+  for (const [name, place] of Object.entries(clicks)) applyMove(place, moved[name], width, height);
   applyMove(pad, moved.pad, width, height);
   return { ...others, pad, ...clicks, switch: change };
 }

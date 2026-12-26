@@ -26,11 +26,11 @@ export function gainAt(speed) {
 /** A finger rolls a little when it lands and lifts. That much does not count, in CSS pixels. */
 const SLOP = 2;
 // the same is true after it has not moved for this long
-const REST = 90;
+const REST = 150;
 const TAP_TIME = 250;
 // both fingers of a tap with two
 const TWO_TIME = 350;
-const TAP_MOVE = 10;
+const TAP_MOVE = 8;
 // how soon after a tap the next touch drags
 const DRAG_GAP = 250;
 // and how long it may rest before the button goes down anyway
