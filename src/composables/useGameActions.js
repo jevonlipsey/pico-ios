@@ -1,6 +1,9 @@
+import { nextTick } from "vue";
 import { useRouter } from "vue-router";
 import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
+import { flight } from "../motion/flight";
+import { isCalm } from "../motion/spring";
 import { stemOf } from "../library/names";
 import { findUpdate } from "../library/updates";
 import { linkTo, pageOf } from "../services/deepLinks";
@@ -11,6 +14,12 @@ import { useSettingsStore } from "../stores/settings";
 import { haptics } from "../utils/haptics";
 import { useDialogs } from "./useDialogs";
 import { useToast } from "./useToast";
+
+/** The heart of a new favorite comes with a beat, wherever its card has gone. */
+function popHeart(id) {
+  const heart = document.querySelector(`[data-game="${CSS.escape(id)}"] [data-heart]`);
+  if (!isCalm()) heart?.animate([{ scale: 0 }, { scale: 1.5 }, { scale: 1 }], { duration: 420, delay: 80, fill: "backwards", easing: "ease-out" });
+}
 
 /** What can be done with a game in the library. */
 export function useGameActions() {
@@ -28,6 +37,7 @@ export function useGameActions() {
     // a link to the game that is running
     if (isPlaying && query.cart === id && state === undefined) return;
     const from = state ?? (settings.autoResume ? await autosaveOf(id) : undefined);
+    if (!isPlaying) flight.from(id);
     // never two games in the history, so leaving always goes back to the library
     return router[isPlaying ? "replace" : "push"]({ name: "player", query: { cart: id, ...(from && { state: from }) } });
   }
@@ -142,7 +152,11 @@ export function useGameActions() {
       // an empty state means from the beginning, whatever the setting is
       if (action === "play") await play(game.id, { state: "" });
       if (action === "continue") await play(game.id, { state: autosave });
-      if (action === "favorite") await library.toggleFavorite(game.id);
+      if (action === "favorite") {
+        await library.toggleFavorite(game.id);
+        await nextTick();
+        popHeart(game.id);
+      }
       if (action === "rename") await rename(game);
       if (action === "share") await share.bytes(`${stemOf(game.id)}.p8.png`, await library.readBytes(game.id));
       if (action === "link") {

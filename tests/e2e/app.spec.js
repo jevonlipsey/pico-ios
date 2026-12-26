@@ -641,6 +641,8 @@ test("screens scroll inside, and the library stays where it was", async ({ page 
   await add(page, Array.from({ length: 24 }, (_, i) => file(`g${i}.p8`, makeP8(COUNTER))));
   await expect(page.locator("[data-game]")).toHaveCount(24);
   const library = page.getByTestId("library");
+  // the first games come in one after another
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   await library.evaluate((el) => (el.scrollTop = 400));
   const rows = () => page.locator("[data-game]").first().evaluate((el) => el.getBoundingClientRect().top);
   const before = await rows();

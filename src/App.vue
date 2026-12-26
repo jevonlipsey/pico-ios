@@ -1,9 +1,9 @@
 <template>
   <div class="antialiased text-white">
     <RouterView v-slot="{ Component }">
-      <Transition name="fade">
+      <Transition :css="false" v-bind="screens">
         <KeepAlive include="LibraryView">
-          <component :is="Component" />
+          <component :is="Component" :key="currentRoute.name === 'settings' ? currentRoute.path : currentRoute.name" />
         </KeepAlive>
       </Transition>
     </RouterView>
@@ -34,6 +34,7 @@ import { useIncomingLinks } from "./composables/useIncomingLinks";
 import { useToast } from "./composables/useToast";
 import { inputManager } from "./input/InputManager";
 import { library } from "./library/library";
+import { screenTransition } from "./motion/screens";
 import { setUpAndroid } from "./services/android";
 import { parseLink } from "./services/deepLinks";
 import { setUpShortcuts } from "./services/shortcuts";
@@ -43,6 +44,11 @@ import { useSyncStore } from "./stores/sync";
 const { message } = useToast();
 const settings = useSettingsStore();
 const { currentRoute } = useRouter();
+
+// which way the screens go. every page of the settings is a screen of its own
+let change = { from: currentRoute.value, to: currentRoute.value };
+watch(currentRoute, (to, from) => (change = { from, to }));
+const screens = screenTransition(() => change);
 // the game on screen may swap O and X for itself
 const onScreen = computed(() =>
   settings.forGame(currentRoute.value.name === "player" ? currentRoute.value.query.cart : ""),

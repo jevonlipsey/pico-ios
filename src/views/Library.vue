@@ -38,7 +38,7 @@
 
       <div
         v-if="store.ready && !store.shown.length"
-        class="flex flex-col items-center gap-3 text-center"
+        class="rise flex flex-col items-center gap-3 text-center"
         :class="store.all.length || store.error ? 'py-20' : 'pb-10'"
       >
         <template v-if="store.error">
@@ -98,7 +98,7 @@
 </template>
 
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref, TransitionGroup } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, TransitionGroup, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import CopiedLink from "../components/library/CopiedLink.vue";
 import GameCard from "../components/library/GameCard.vue";
@@ -109,6 +109,7 @@ import { useImport } from "../composables/useImport";
 import { useNavigation } from "../composables/useNavigation";
 import { usePullToRefresh } from "../composables/usePullToRefresh";
 import { useToast } from "../composables/useToast";
+import { isCalm } from "../motion/spring";
 import { parseLink } from "../services/deepLinks";
 import { readFiles } from "../services/picker";
 import { maybeAskForReview } from "../services/review";
@@ -149,7 +150,49 @@ const groups = computed(() =>
 
 // moving cards around is measured one by one, which takes seconds for hundreds
 const grid = computed(() =>
-  store.all.length > 80 ? { is: "div" } : { is: TransitionGroup, props: { name: "list", tag: "div" } },
+  store.all.length > 80 ? { is: "div" } : { is: TransitionGroup, props: { name: "list", tag: "div", onBeforeLeave: leaveCard } },
+);
+
+// where the cards are before the list changes: one that leaves stays there
+const places = new WeakMap();
+watch(groups, () => {
+  if (store.all.length > 80) return;
+  content.value?.querySelectorAll("[data-game]").forEach((el) =>
+    places.set(el, { left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px` }),
+  );
+});
+/** It shrinks away where it was, while the others close the gap. It is gone already. */
+function leaveCard(el) {
+  Object.assign(el.style, places.get(el));
+  el.inert = true;
+  el.setAttribute("aria-hidden", "true");
+  ["data-game", "data-nav", "data-nav-start", "data-focused"].forEach((name) => el.removeAttribute(name));
+}
+
+// the first time there are games they come in one after another, never again
+const stopArrival = watch(
+  () => store.all.length > 0,
+  async (hasGames) => {
+    if (!hasGames) return;
+    await nextTick();
+    stopArrival?.();
+    if (isCalm()) return;
+    const onScreen = [...(content.value?.querySelectorAll("[data-game]") || [])].filter((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return bottom > 0 && top < window.innerHeight;
+    });
+    const step = Math.min(20, 90 / (onScreen.length || 1));
+    onScreen.forEach((el, i) =>
+      el.animate(
+        [
+          { opacity: 0, translate: "0 14px", scale: 0.94 },
+          { opacity: 1, translate: "0 0", scale: 1 },
+        ],
+        { duration: 180, delay: i * step, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+      ),
+    );
+  },
+  { immediate: true },
 );
 
 const clearFilters = () => {
@@ -208,15 +251,29 @@ onDeactivated(() => window.removeEventListener("paste", onPaste));
 </script>
 
 <style scoped>
-.list-move,
+.list-move {
+  transition: transform var(--move), scale var(--press);
+}
 .list-enter-active {
-  transition: transform 0.3s var(--ease-fluid), opacity 0.3s ease;
+  transition: transform var(--pop), opacity var(--fade);
 }
 .list-leave-active {
   position: absolute;
-  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--out), opacity var(--out);
 }
-.list-enter-from {
+.list-enter-from,
+.list-leave-to {
   opacity: 0;
+  transform: scale(0.8);
+}
+.rise {
+  animation: rise 0.25s ease-out both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 </style>
