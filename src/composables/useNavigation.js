@@ -20,6 +20,8 @@ function press(el) {
  *
  * - data-nav-start: where to begin, if it is on screen. "always" also if not,
  *   like in a dialog that is still sliding in
+ * - data-nav-bar on a parent: it stays on screen while the rest scrolls behind
+ *   it, so what is there only counts where the rest ends
  * - data-nav-list on a parent: left and right continue on the next line
  *
  * The highlight is in style.css, and hidden while touch is used.
@@ -49,9 +51,11 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
     if (scroll) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
+  const barOf = (el) => el.closest("[data-nav-bar]");
   const isOnScreen = (el) => {
     const { top, bottom } = el.getBoundingClientRect();
-    return bottom > 0 && top < window.innerHeight;
+    const bar = !barOf(el) && unref(root)?.querySelector("[data-nav-bar]");
+    return bottom > (bar ? bar.getBoundingClientRect().bottom : 0) && top < window.innerHeight;
   };
 
   function first() {
@@ -59,6 +63,7 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
     return (
       items.find((el) => el.dataset.navStart === "always") ||
       items.find((el) => el.hasAttribute("data-nav-start") && isOnScreen(el)) ||
+      items.find((el) => !barOf(el) && isOnScreen(el)) ||
       items.find(isOnScreen) ||
       items[0]
     );
@@ -77,12 +82,15 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
     if (!current) return focus(first());
 
     const others = items.filter((el) => el !== current);
-    const index = nextIn(
-      current.getBoundingClientRect(),
-      others.map((el) => el.getBoundingClientRect()),
-      direction,
-    );
-    let next = others[index];
+    const nextOf = (some) => {
+      const rects = some.map((el) => el.getBoundingClientRect());
+      return some[nextIn(current.getBoundingClientRect(), rects, direction)];
+    };
+    // from a bar to what is seen of the rest, and there only when nothing is left
+    const near = barOf(current)
+      ? others.filter((el) => barOf(el) || isOnScreen(el))
+      : others.filter((el) => !barOf(el));
+    let next = nextOf(near) || nextOf(others);
     if (!next && (direction === "nav-left" || direction === "nav-right")) {
       const list = current.closest("[data-nav-list]");
       if (list) {

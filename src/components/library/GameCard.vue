@@ -73,7 +73,7 @@ const press = useLongPress({ onTap: () => emit("play"), onHold: () => emit("menu
 <style scoped>
 .game-card {
   --give: 0.94;
-  scroll-margin: 110px 0 60px;
+  scroll-margin-bottom: 60px;
   -webkit-touch-callout: none;
   touch-action: pan-y;
 }

@@ -138,9 +138,8 @@
   }
   /* solid buttons in the colours of old and new gamepads */
   .touch-color-shapes {
-    --base: #a9abb3;
-    --wind: #2c2e35;
-    --knob: #6d7079;
+    --base: #1f2126;
+    --knob: #3a3d45;
     --o-face: #24262b;
     --o-letter: #ff6b6b;
     --x-face: #24262b;
@@ -157,10 +156,10 @@
   .touch-color-16bit {
     --base: #5a5866;
     --knob: #b6b2c4;
-    --o-face: #c2262e;
-    --o-letter: #ffd9d6;
-    --x-face: #e5b81c;
-    --x-letter: #4a3600;
+    --o-face: #c6c3d3;
+    --o-letter: #433d5e;
+    --x-face: #5a49a8;
+    --x-letter: #ebe6ff;
   }
   .touch-color-cube {
     --base: #4b3f96;
@@ -196,7 +195,7 @@
   }
   /* rewind and fast forward */
   .touch-color.is-wind {
-    --letter: var(--wind, #fff);
+    --letter: #fff;
   }
   .touch-color.is-wind.is-pressed,
   .touch-glass.is-wind.is-pressed,
@@ -277,6 +276,11 @@
       url("./assets/halftone.png") top left / 16px auto repeat-x,
       linear-gradient(180deg, #1a0a2e 0%, #0d0015 40%, #000000 100%);
     image-rendering: pixelated;
+  }
+  /* the same behind a bar at the top of such a screen, as if it was not there */
+  .bg-screen-bar {
+    background-size: 16px auto, 100% 100vh;
+    background-repeat: repeat-x, no-repeat;
   }
 }
 

@@ -3,6 +3,7 @@
     ref="root"
     class="fixed inset-0 bg-screen overflow-y-auto overscroll-contain no-scrollbar touch-pan-y"
     data-testid="library"
+    @scroll.passive="onScroll"
     @dragover.prevent="isDropping = true"
     @dragleave.self="isDropping = false"
     @drop.prevent="onDrop"
@@ -28,62 +29,61 @@
       </svg>
     </div>
 
-    <div
-      ref="content"
-      class="relative max-w-7xl mx-auto w-full px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]"
-    >
-      <LibraryHeader />
+    <div ref="content" class="relative w-full">
+      <LibraryHeader :is-over="isScrolled" :is-far="isFar" @top="toTop" />
 
-      <StarterGames v-if="!store.all.length" />
+      <div class="games relative max-w-7xl mx-auto pl-[max(env(safe-area-inset-left),1.5rem)] pr-[max(env(safe-area-inset-right),1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]">
+        <StarterGames v-if="!store.all.length" />
 
-      <div
-        v-if="store.ready && !store.shown.length"
-        class="rise flex flex-col items-center gap-3 text-center"
-        :class="store.all.length || store.error ? 'py-20' : 'pb-10'"
-      >
-        <template v-if="store.error">
-          <p class="text-white/60">{{ store.error }}</p>
-          <button data-nav class="dialog-button" @click="store.load">Try again</button>
-        </template>
-        <template v-else-if="store.all.length">
-          <p class="text-white/60">No games found</p>
-          <button data-nav class="dialog-button" @click="clearFilters">Show all</button>
-        </template>
-        <template v-else>
-          <p class="text-white/40 text-sm max-w-xs">
-            Or add .p8.png carts from your files or photos, or play one from the BBS.
-          </p>
-          <button data-nav class="dialog-button-primary mt-3" @click="openImportMenu">Add games</button>
-          <button data-nav class="dialog-button" @click="playTestCart">Try the test cart</button>
-        </template>
+        <div
+          v-if="store.ready && !store.shown.length"
+          class="rise flex flex-col items-center gap-3 text-center"
+          :class="store.all.length || store.error ? 'py-20' : 'pb-10'"
+        >
+          <template v-if="store.error">
+            <p class="text-white/60">{{ store.error }}</p>
+            <button data-nav class="dialog-button" @click="store.load">Try again</button>
+          </template>
+          <template v-else-if="store.all.length">
+            <p class="text-white/60">No games found</p>
+            <button data-nav class="dialog-button" @click="clearFilters">Show all</button>
+          </template>
+          <template v-else>
+            <p class="text-white/40 text-sm max-w-xs">
+              Or add .p8.png carts from your files or photos, or play one from the BBS.
+            </p>
+            <button data-nav class="dialog-button-primary mt-3" @click="openImportMenu">Add games</button>
+            <button data-nav class="dialog-button" @click="playTestCart">Try the test cart</button>
+          </template>
+        </div>
+
+        <section v-for="group in groups" :key="group.name" class="mb-10">
+          <h2
+            v-if="group.name"
+            class="text-center text-xs font-bold tracking-[0.2em] uppercase mb-6"
+            :class="group.name === 'Favorites' ? 'text-pink-500' : 'text-white/30'"
+          >
+            {{ group.name }}
+          </h2>
+          <component
+            :is="grid.is"
+            v-bind="grid.props"
+            class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 low:grid-cols-4 low-wide:grid-cols-5 gap-5 low:gap-4"
+            data-nav-list
+          >
+            <GameCard
+              v-for="(game, index) in group.games"
+              :key="game.id"
+              :game="game"
+              :data-nav-start="index === 0 ? '' : undefined"
+              @play="play(game.id)"
+              @menu="openMenu(game)"
+            />
+          </component>
+        </section>
+
+        <StarterGames v-if="store.all.length" />
       </div>
-
-      <section v-for="group in groups" :key="group.name" class="mb-10">
-        <h2
-          v-if="group.name"
-          class="text-center text-xs font-bold tracking-[0.2em] uppercase mb-6"
-          :class="group.name === 'Favorites' ? 'text-pink-500' : 'text-white/30'"
-        >
-          {{ group.name }}
-        </h2>
-        <component
-          :is="grid.is"
-          v-bind="grid.props"
-          class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5"
-          data-nav-list
-        >
-          <GameCard
-            v-for="(game, index) in group.games"
-            :key="game.id"
-            :game="game"
-            :data-nav-start="index === 0 ? '' : undefined"
-            @play="play(game.id)"
-            @menu="openMenu(game)"
-          />
-        </component>
-      </section>
-
-      <StarterGames v-if="store.all.length" />
     </div>
 
     <CopiedLink />
@@ -200,8 +200,18 @@ const clearFilters = () => {
   store.folder = "";
 };
 
+// the header stays at the top, and has a way back up once that is far
+const isScrolled = ref(false);
+const isFar = ref(false);
+function onScroll() {
+  const { scrollTop: top, clientHeight } = root.value;
+  isScrolled.value = top > 12;
+  isFar.value = top > clientHeight * 0.5;
+}
+const toTop = () => root.value.scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" });
+
 useNavigation(root, {
-  onBack: () => (store.query || store.folder ? clearFilters() : root.value.scrollTo({ top: 0, behavior: "smooth" })),
+  onBack: () => (store.query || store.folder ? clearFilters() : toTop()),
   on: {
     edit: (el) => {
       const game = store.shown.find((g) => g.id === el?.dataset.game);
@@ -251,6 +261,10 @@ onDeactivated(() => window.removeEventListener("paste", onPaste));
 </script>
 
 <style scoped>
+/* what is moved to with a gamepad ends up below the header, not behind it */
+.games :deep([data-nav]) {
+  scroll-margin-top: calc(var(--bar, 0px) + 24px);
+}
 .list-move {
   transition: transform var(--move), scale var(--press);
 }

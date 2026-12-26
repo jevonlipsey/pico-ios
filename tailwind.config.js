@@ -3,6 +3,11 @@ export default {
   content: ["./index.html", "./src/**/*.{vue,js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      // phones held sideways, and what is wide enough for more on them
+      screens: {
+        low: { raw: "(max-height: 500px) and (min-width: 560px)" },
+        "low-wide": { raw: "(max-height: 500px) and (min-width: 780px)" },
+      },
       fontFamily: {
         sans: [
           "-apple-system",
