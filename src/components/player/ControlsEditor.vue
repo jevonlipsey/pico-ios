@@ -69,10 +69,11 @@ const props = defineProps({
   places: { type: Object, required: true },
   size: { type: Object, required: true },
   moved: { type: Object, required: true },
+  game: { type: String, default: "" },
 });
 const emit = defineEmits(["change", "reset", "done"]);
 
-const settings = useSettingsStore();
+const settings = useSettingsStore().forGame(props.game);
 const LABELS = {
   dpad: "Directions",
   upper: settings.swapButtons ? "X" : "O",

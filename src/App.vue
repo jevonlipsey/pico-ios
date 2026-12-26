@@ -24,7 +24,7 @@
 </template>
 
 <script setup>
-import { onUnmounted, watch, watchEffect } from "vue";
+import { computed, onUnmounted, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import ListImport from "./components/library/ListImport.vue";
 import DialogHost from "./components/ui/DialogHost.vue";
@@ -42,12 +42,17 @@ import { useSyncStore } from "./stores/sync";
 
 const { message } = useToast();
 const settings = useSettingsStore();
+const { currentRoute } = useRouter();
+// the game on screen may swap O and X for itself
+const onScreen = computed(() =>
+  settings.forGame(currentRoute.value.name === "player" ? currentRoute.value.query.cart : ""),
+);
 
 inputManager.start();
 watchEffect(() =>
   inputManager.configure({
     keymap: settings.keymap,
-    swapButtons: settings.swapButtons,
+    swapButtons: onScreen.value.swapButtons,
     players: { keyboard: settings.keyboardPlayer, gamepad: settings.gamepadPlayer },
   }),
 );
@@ -73,7 +78,7 @@ const isKnown = (url) => {
   return !!(link.bbsId ? library.findBbs(link.bbsId) : library.findSource(link.web));
 };
 
-watch(useRouter().currentRoute, () => {
+watch(currentRoute, () => {
   // leaving a screen while typing would keep the keyboard open
   document.activeElement?.blur?.();
   // a link can open a game at any time, also over a question

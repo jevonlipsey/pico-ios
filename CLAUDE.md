@@ -62,7 +62,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
 
 ### Settings
-`components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set.
+`components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.
 
 ### Files
 All in `Documents`, visible in the Files app. Go through `services/storage.js`.
@@ -75,6 +75,8 @@ All in `Documents`, visible in the Files app. Go through `services/storage.js`.
 
 ### Importing over a cart
 A different cart with the name of one that is here only replaces it if `versions.js` sees a new version of it. Otherwise it gets its own name, or a folder with the carts it loads.
+
+Updates of BBS games are only looked for from a game's menu (`library/updates.js`). The newer revision is added next to the old one, because save states belong to the exact version. `bbsMid` in `library.json` links revisions of the oldest, numbered carts.
 
 ### Multicart games
 Carts are grouped by the `load()` calls in their code, not by similar names. A part can belong to several games. Names are looked up like PICO-8 does, from the folder of the cart that was started.
