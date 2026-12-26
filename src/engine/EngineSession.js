@@ -163,6 +163,11 @@ export class EngineSession {
     this.p8?.setMuted(muted);
   }
 
+  /** @param {number} level 0 to 1 */
+  setVolume(level) {
+    this.p8?.setVolume(level);
+  }
+
   setAudioMode(mode) {
     this.p8?.setAudioMode(mode);
   }

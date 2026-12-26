@@ -36,7 +36,9 @@ function download_browser_file(filename, contents) {
 
 var P8 = {
   host: {},
-  volume: null,
+  volume: null, // the gain node, there once the game has started
+  level: 1,
+  muted: false,
   paused: false,
   running: false,
   speed: 1,
@@ -170,6 +172,7 @@ var P8 = {
     var output = context.destination;
     P8.volume = context.createGain();
     P8.volume.connect(output);
+    P8.applyVolume();
     Object.defineProperty(context, "destination", {
       get: function () {
         return P8.volume;
@@ -178,8 +181,20 @@ var P8 = {
     pico8_audio_context = context;
   },
 
+  // both may be set before there is anything to set them on
   setMuted: function (muted) {
-    if (P8.volume) P8.volume.gain.value = muted ? 0 : 1;
+    P8.muted = muted;
+    P8.applyVolume();
+  },
+
+  /** @param {number} level 0 to 1 */
+  setVolume: function (level) {
+    P8.level = level;
+    P8.applyVolume();
+  },
+
+  applyVolume: function () {
+    if (P8.volume) P8.volume.gain.value = P8.muted ? 0 : P8.level;
   },
 
   // "ambient" plays along with music from other apps, "playback" replaces it
