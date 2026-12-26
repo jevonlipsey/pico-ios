@@ -533,6 +533,15 @@ function leaveSettingsPage() {
   left: -12.5%;
   top: -18.75%;
 }
+/* the touch controls come up as the game's screen appears */
+:deep([data-control]) {
+  animation: come-up var(--move) backwards;
+}
+@keyframes come-up {
+  from {
+    translate: 0 36px;
+  }
+}
 .handover-enter-active {
   transition: opacity var(--fade);
 }

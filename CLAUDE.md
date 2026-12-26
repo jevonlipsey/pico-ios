@@ -79,6 +79,7 @@ Rewind and fast forward are shoulder buttons. `placeShoulders` in `input/layout.
 - Motion never holds up input: what is pressed happens at once, and the new screen or dialog has its input layer from the first frame. A new movement starts where the last one is.
 - While a game runs, nothing that is not touched moves. No blur over a running game.
 - `isCalm()` and the rule at the end of `style.css` are for Reduce Motion: things then fade or are just there.
+- `motion/screens.js` moves the routes in `App.vue` (push and back like iOS), `motion/flight.js` the cover between its card (`data-game`) and the game's square. A screen needs exactly one root element, without a comment beside it.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.

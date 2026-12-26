@@ -16,7 +16,7 @@
         draggable="false"
         class="w-full h-full object-cover transition-opacity duration-200"
         :class="isLoaded ? 'opacity-90' : 'opacity-0'"
-        @load="isLoaded = true"
+        @load="onLoad"
         @error="isBroken = true"
       />
       <span v-else class="w-full h-full flex items-center justify-center text-pico-lg font-pico font-pico-center text-white/20">
@@ -47,6 +47,11 @@
   </button>
 </template>
 
+<script>
+// pictures that were shown once are there at once, on a card that is made anew
+const seen = new Set();
+</script>
+
 <script setup>
 import { ref, watch } from "vue";
 import { useLongPress } from "../../composables/useLongPress";
@@ -56,7 +61,11 @@ const emit = defineEmits(["play", "menu"]);
 
 const isBroken = ref(false);
 // the picture fades in once it is there, instead of popping up
-const isLoaded = ref(false);
+const isLoaded = ref(seen.has(props.game.cover));
+function onLoad() {
+  isLoaded.value = true;
+  seen.add(props.game.cover);
+}
 watch(() => props.game.cover, () => (isBroken.value = false));
 const press = useLongPress({ onTap: () => emit("play"), onHold: () => emit("menu") });
 </script>
