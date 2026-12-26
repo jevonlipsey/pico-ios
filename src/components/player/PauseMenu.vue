@@ -40,6 +40,8 @@ const props = defineProps({
   // the game came from the BBS or a web page
   hasPage: Boolean,
   canSave: Boolean,
+  // a save was loaded, and the moment before it is kept
+  canUndo: Boolean,
   // playing with other devices: empty if that is not possible
   together: { type: String, default: "" },
   // what a tap clicks in a mouse game, 1 left or 2 right. 0 in other games
@@ -48,7 +50,7 @@ const props = defineProps({
   startAt: { type: String, default: "" },
 });
 const emit = defineEmits([
-  "resume", "save", "load", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
+  "resume", "save", "load", "undo", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
 ]);
 
 const page = ref("main");
@@ -62,7 +64,8 @@ const goTo = (name) => () => (page.value = name);
 
 const items = computed(() => {
   const back = { label: "Back", run: goTo("main") };
-  if (page.value === "saves") return [back];
+  const undo = props.canUndo && { label: "Undo load", run: () => emit("undo") };
+  if (page.value === "saves") return [undo, back].filter(Boolean);
   if (page.value === "more") {
     return [
       { label: `Speed: ${props.speed}x`, run: () => emit("speed", next([1, 2, 4], props.speed)) },
@@ -79,6 +82,7 @@ const items = computed(() => {
     { label: "Resume", run: () => emit("resume") },
     props.canSave && { label: "Save state", run: () => emit("save") },
     saves.value.length && { label: "Load state", run: goTo("saves") },
+    undo,
     props.hasOthers && { label: "Next game", run: () => emit("switch", "next") },
     props.tapButton && {
       label: `Tap: ${props.tapButton === 2 ? "right" : "left"} click`,
