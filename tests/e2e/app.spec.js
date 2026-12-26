@@ -651,7 +651,7 @@ test("screens scroll inside, and the library stays where it was", async ({ page 
     el.dispatchEvent(new TouchEvent("touchstart", { touches: touch(100), bubbles: true }));
     el.dispatchEvent(new TouchEvent("touchmove", { touches: touch(300), bubbles: true }));
   });
-  await expect(page.getByText("Pull to refresh")).toHaveCSS("opacity", "0");
+  await expect(page.getByTestId("pull-spinner")).toHaveCSS("opacity", "0");
 
   for (const path of ["settings", "settings/input", "settings/players", "settings/saves", "join"]) {
     await page.evaluate((path) => (location.hash = `#/${path}`), path);
