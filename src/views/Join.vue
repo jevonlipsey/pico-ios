@@ -31,22 +31,22 @@
       </button>
     </template>
 
-    <main v-else ref="list" class="w-full h-full max-w-2xl px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] overflow-y-auto no-scrollbar">
+    <main v-else ref="list" :class="{ arrive: arriving }" class="w-full h-full max-w-2xl px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] overflow-y-auto no-scrollbar">
       <ScreenHeader title="Join a game" />
-      <div class="space-y-3">
+      <TransitionGroup tag="div" name="row" class="relative flex flex-col gap-3" @before-leave="holdPlace">
         <button
           v-for="host in hosts"
           :key="host.id"
           data-nav
-          class="w-full flex items-center justify-between p-4 rounded-xl glass active:bg-white/10 text-left"
+          class="press press-wide w-full flex items-center justify-between p-4 rounded-xl glass active:bg-white/10 text-left"
           :disabled="!!joining"
           @click="join(host)"
         >
           <span class="font-medium">{{ host.name }}</span>
-          <span class="text-sm text-white/40">{{ joining === host.id ? "Joining..." : "Join" }}</span>
+          <RollText class="text-sm text-white/40" :text="joining === host.id ? 'Joining...' : 'Join'" />
         </button>
-      </div>
-      <p class="text-sm text-white/40 mt-6 leading-relaxed">
+      </TransitionGroup>
+      <p :key="problem" class="appear text-sm text-white/40 mt-6 leading-relaxed">
         {{ problem || "Searching nearby. On the other device, start a game and turn on Play together in the pause menu, under More." }}
       </p>
       <p class="text-sm text-white/40 mt-3 leading-relaxed">
@@ -60,6 +60,8 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import CrtScreen from "../components/player/CrtScreen.vue";
 import TouchControls from "../components/player/TouchControls.vue";
+import { holdPlace, useArrival } from "../components/ui/lists";
+import RollText from "../components/ui/RollText.vue";
 import ScreenHeader from "../components/ui/ScreenHeader.vue";
 import { useDialogs } from "../composables/useDialogs";
 import { useGoBack } from "../composables/useGoBack";
@@ -77,6 +79,7 @@ const { confirm } = useDialogs();
 const { showToast } = useToast();
 const goBack = useGoBack();
 
+const arriving = useArrival(2);
 const root = ref(null);
 const list = ref(null);
 const canvas = ref(null);

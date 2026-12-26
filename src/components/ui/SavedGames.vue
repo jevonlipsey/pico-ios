@@ -1,10 +1,12 @@
 <template>
-  <div>
-    <p v-if="loaded && !groups.length" class="text-center text-white/40" :class="game ? 'py-6' : 'py-20'">No saves yet</p>
-    <section v-for="group in groups" :key="group.key" class="mb-8">
-      <h2 class="text-xs font-bold text-white/40 uppercase tracking-widest mb-3 ml-1">{{ group.name }}</h2>
-      <SaveList :saves="group.saves" @load="$emit('load', group.id, $event)" @changed="load" />
-    </section>
+  <div :class="{ arrive: arriving }">
+    <p v-if="loaded && !groups.length" class="appear text-center text-white/40" :class="game ? 'py-6' : 'py-20'">No saves yet</p>
+    <TransitionGroup tag="div" name="row" class="stagger relative" @before-leave="holdPlace">
+      <section v-for="group in groups" :key="group.key" class="mb-8">
+        <h2 class="text-xs font-bold text-white/40 uppercase tracking-widest mb-3 ml-1">{{ group.name }}</h2>
+        <SaveList :saves="group.saves" @load="$emit('load', group.id, $event)" @changed="load" />
+      </section>
+    </TransitionGroup>
   </div>
 </template>
 
@@ -14,6 +16,7 @@ import { library } from "../../library/library";
 import { nameFromFile } from "../../library/names";
 import { saveKey, states } from "../../saves/states";
 import SaveList from "../SaveList.vue";
+import { holdPlace, useArrival } from "./lists";
 
 const props = defineProps({
   // only the saves of this cart, while it is played
@@ -23,6 +26,7 @@ defineEmits(["load"]);
 
 const groups = ref([]);
 const loaded = ref(false);
+const arriving = useArrival(2);
 
 async function load() {
   await library.init();

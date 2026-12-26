@@ -56,6 +56,7 @@ test("the list follows the finger evenly, without drawing the cards again", asyn
   await page.getByRole("button", { name: /From files/ }).click();
   await (await chooser).setFiles([{ name: "a.p8", mimeType: "text/plain", buffer: cart }]);
   await expect(page.getByRole("button", { name: /From files/ })).toHaveCount(0);
+  await expect(page.locator("[data-game]")).toHaveCount(1);
   await page.evaluate(() => {
     window.drawn = 0;
     new MutationObserver((list) => (window.drawn += list.length)).observe(document.querySelector("[data-game]").parentElement, {

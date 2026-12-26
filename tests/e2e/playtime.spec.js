@@ -40,6 +40,8 @@ for (const [name, size] of [
     const rows = page.locator("[data-played]");
     await expect(rows).toHaveText([/Alpha.*1 h 15 min/, /Gone.*Not in your library.*5 min/]);
     await expect(rows.first().locator("img")).toBeVisible();
+    // the screen slides in
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     expect(await page.evaluate(() => [...document.querySelectorAll("main *")].every((e) => e.getBoundingClientRect().right <= innerWidth))).toBe(true);
   });
 }

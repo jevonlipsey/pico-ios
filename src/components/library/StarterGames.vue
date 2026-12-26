@@ -13,15 +13,24 @@
         :data-starter="game.id"
         :aria-label="`${game.name} by ${game.author}`"
         :aria-busy="loading === game.id"
-        class="min-w-0 self-start rounded-2xl text-left transition active:scale-95"
+        class="press min-w-0 self-start rounded-2xl text-left"
         :class="{ 'opacity-40': loading && loading !== game.id }"
         @click="start(game)"
       >
         <span class="relative block aspect-square rounded-2xl overflow-hidden border border-white/10 shadow-lg">
-          <img :src="game.cover" alt="" draggable="false" class="w-full h-full pixelated" />
-          <span v-if="loading === game.id" class="absolute inset-0 bg-black/60 flex items-center justify-center">
-            <span class="w-7 h-7 rounded-full border-2 border-white/20 border-t-white animate-spin"></span>
-          </span>
+          <img
+            :src="game.cover"
+            alt=""
+            draggable="false"
+            class="w-full h-full pixelated transition-opacity duration-200"
+            :class="{ 'opacity-0': !loaded.has(game.id) }"
+            @load="loaded.add(game.id)"
+          />
+          <Transition name="busy">
+            <span v-if="loading === game.id" class="absolute inset-0 bg-black/60 flex items-center justify-center">
+              <span class="ring w-9 h-9 rounded-full border-[3px] border-white/20 border-t-white animate-spin"></span>
+            </span>
+          </Transition>
         </span>
         <span class="block mt-2 px-0.5 text-[11px] sm:text-sm font-medium leading-tight tracking-tight sm:tracking-normal">{{ game.name }}</span>
         <span class="block px-0.5 mt-0.5 text-[10px] sm:text-xs leading-tight text-white/40">{{ game.author }}</span>
@@ -38,7 +47,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useGameActions } from "../../composables/useGameActions";
 import { useImport } from "../../composables/useImport";
 import { library } from "../../library/library";
@@ -60,6 +69,7 @@ const games = computed(() => {
 });
 
 const loading = ref("");
+const loaded = reactive(new Set());
 async function start({ id, name, author }) {
   if (loading.value) return;
   loading.value = id;
@@ -71,3 +81,23 @@ async function start({ id, name, author }) {
   }
 }
 </script>
+
+<style scoped>
+/* the ring grows out of the darkened picture */
+.busy-enter-active,
+.busy-leave-active {
+  transition: opacity var(--fade);
+}
+.busy-enter-active .ring,
+.busy-leave-active .ring {
+  transition: scale var(--pop);
+}
+.busy-enter-from,
+.busy-leave-to {
+  opacity: 0;
+}
+.busy-enter-from .ring,
+.busy-leave-to .ring {
+  scale: 0.4;
+}
+</style>

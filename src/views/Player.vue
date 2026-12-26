@@ -25,15 +25,22 @@
         @touchstart.prevent
       ></div>
 
-      <Transition name="fade">
+      <!-- the label of the cover fills the square until the game is there, see flight.js -->
+      <Transition name="handover">
         <div
           v-if="status === 'starting' || status === 'failed'"
-          class="absolute inset-0 bg-black flex flex-col items-center justify-center gap-5 p-8 text-center"
+          class="absolute inset-0 bg-black overflow-hidden flex flex-col items-center justify-center gap-5 p-8 text-center"
           data-testid="loading"
         >
-          <img v-if="cover" :src="cover" alt="" class="h-2/5 pixelated rounded-md" :class="{ 'opacity-40': status === 'failed' }" />
-          <p v-if="status === 'failed'" class="text-sm text-white/70">{{ error }}</p>
-          <p v-else class="text-pico-sm text-white/40 font-pico h-4">{{ downloading ? "Downloading" : "" }}</p>
+          <img
+            v-if="cover"
+            :src="cover"
+            alt=""
+            class="cover-label absolute max-w-none pixelated"
+            :class="{ invisible: isFlying, 'opacity-25': status === 'failed' }"
+          />
+          <p v-if="status === 'failed'" class="relative text-sm text-white/80">{{ error }}</p>
+          <p v-else-if="downloading" class="absolute bottom-3 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded">Downloading</p>
         </div>
       </Transition>
       <Transition name="label">
@@ -159,8 +166,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { onBeforeRouteLeave, useRouter } from "vue-router";
 import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
 import GameSettings from "../components/player/GameSettings.vue";
@@ -177,6 +184,7 @@ import { inputManager } from "../input/InputManager";
 import { TapMouse } from "../input/TapMouse";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
+import { flight, grab } from "../motion/flight";
 import { pageOf } from "../services/deepLinks";
 import { picker } from "../services/picker";
 import { share } from "../services/share";
@@ -327,7 +335,41 @@ async function start() {
   await game.open(props.cart, { state: props.state || undefined });
   if (status.value === "failed") askAfterFailure();
 }
-onMounted(start);
+const isFlying = ref(false);
+/** The cover comes to the square, from its card if it was opened there. */
+async function land() {
+  // the layout has measured the screen by then
+  await nextTick();
+  const landed = stage.value && flight.arrive(stage.value.parentElement, props.cart, cover.value);
+  isFlying.value = !!landed;
+  await landed;
+  isFlying.value = false;
+}
+onMounted(() => {
+  start();
+  land();
+});
+watch(isRunning, (is) => is && flight.ready());
+
+/** The last picture stays, to go back into its card. */
+function depart() {
+  if (!stage.value) return;
+  flight.depart(stage.value.parentElement, props.cart, cover.value, grab(game.session.value?.canvas));
+}
+/** The menu fades over the picture that flies home, which comes out from under it. */
+function uncover() {
+  const menu = root.value?.querySelector('[data-testid="pause-menu"]');
+  const ghost = leaveBehind(menu, "menu-closing");
+  if (!ghost) return;
+  // out of the way before the picture is far
+  Object.assign(ghost.style, { position: "fixed", zIndex: "61", animationDuration: "0.13s", animationTimingFunction: "ease-out" });
+  document.body.append(ghost);
+  menu.style.visibility = "hidden";
+}
+// also left by the back button of the browser, or a link
+onBeforeRouteLeave(() => {
+  if (!isLeaving) depart();
+});
 watch(() => [props.cart, props.state], ([cart]) => cart && start());
 
 async function askAfterFailure() {
@@ -364,6 +406,8 @@ function exit() {
   if (isLeaving) return;
   isLeaving = true;
   if (isRunning.value && !isTest.value) countSession(game.playedFor());
+  depart();
+  uncover();
   game.leave();
   const { back } = window.history.state || {};
   if (back && !back.startsWith("/play")) router.back();
@@ -439,6 +483,8 @@ function switchGame(where) {
   const other =
     where === "random" ? store.random(props.cart) : store.neighbour(props.cart, where === "next" ? 1 : -1);
   if (!other) return;
+  const last = grab(game.session.value?.canvas);
+  flight.swap(stage.value.parentElement, last, library.coverOf(other.id), where === "previous" ? -1 : 1);
   game.leave();
   // replace, so that leaving always goes back to the library
   router.replace({ name: "player", query: { cart: other.id } });
@@ -501,3 +547,32 @@ function leaveSettingsPage() {
   settingsPage.value = page === "main" ? "" : PARENT_PAGE[page] || "main";
 }
 </script>
+
+<style scoped>
+/* the label of a cart picture, filling the square */
+.cover-label {
+  width: 125%;
+  height: 160.15625%;
+  left: -12.5%;
+  top: -18.75%;
+}
+/* the touch controls come up as the game's screen appears */
+:deep([data-control]) {
+  animation: come-up var(--move) backwards;
+}
+@keyframes come-up {
+  from {
+    translate: 0 36px;
+  }
+}
+.handover-enter-active {
+  transition: opacity var(--fade);
+}
+.handover-leave-active {
+  transition: opacity 0.22s ease-out;
+}
+.handover-enter-from,
+.handover-leave-to {
+  opacity: 0;
+}
+</style>

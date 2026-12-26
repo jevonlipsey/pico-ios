@@ -3,7 +3,7 @@
     <button
       data-nav
       aria-label="Back"
-      class="w-11 h-11 shrink-0 rounded-full glass-button flex items-center justify-center"
+      class="press-small w-11 h-11 shrink-0 rounded-full glass-button flex items-center justify-center"
       @click="(onBack || goBack)()"
     >
       <svg class="h-6 w-6 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
