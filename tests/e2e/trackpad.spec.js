@@ -266,7 +266,7 @@ test("nothing stays held: the menu, turning the screen, leaving, a finger taken 
 test("the switch goes back to the normal buttons and here again, when held", async ({ page }) => {
   await setup(page);
   const at = await middle(control(page, "switch"));
-  await expect(control(page, "switch")).toContainText("PAD");
+  await expect(control(page, "switch")).toContainText("BUTTONS");
   await expect(control(page, "dpad")).toHaveCount(0);
   // a touch is not enough
   await tap(page, at);

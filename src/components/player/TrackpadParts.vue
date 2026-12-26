@@ -74,7 +74,7 @@
         data-testid="switch-fill"
       ></i>
     </div>
-    <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ places.pad ? "PAD" : "MOUSE" }}</span>
+    <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ places.pad ? "BUTTONS" : "MOUSE" }}</span>
   </div>
 </template>
 
