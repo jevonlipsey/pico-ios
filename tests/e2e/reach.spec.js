@@ -101,13 +101,17 @@ for (const [name, path] of [["settings", "settings"], ["controls", "settings/con
   });
 }
 
-test("the player", async ({ page }) => {
+async function pauseGame(page) {
   await setUp(page);
   await addGames(page, ["a", "b"]);
   await page.locator("[data-game]").first().click();
   await expect.poll(() => page.evaluate(() => !!document.querySelector("iframe")?.contentWindow.P8?.running)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("pause-menu")).toBeVisible();
+}
+
+test("the pause menu", async ({ page }) => {
+  await pauseGame(page);
   expect(await unreachable(page), "pause menu").toEqual([]);
   await page.getByRole("button", { name: "Save state" }).click();
   await expect(page.getByTestId("pause-menu")).toBeHidden();
@@ -118,7 +122,10 @@ test("the player", async ({ page }) => {
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "More" }).click();
   expect(await unreachable(page), "more").toEqual([]);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+});
+
+test("the settings in a game", async ({ page }) => {
+  await pauseGame(page);
   await page.getByRole("button", { name: "Settings" }).click();
   expect(await unreachable(page), "settings in a game").toEqual([]);
   for (const name of [/^Controls/, /^Picture and sound/, /^Players/, /^Games and saves/]) {
@@ -127,6 +134,11 @@ test("the player", async ({ page }) => {
     expect(await unreachable(page), `${name} in a game`).toEqual([]);
     await page.getByRole("button", { name: "Back", exact: true }).click();
   }
+});
+
+test("moving the controls", async ({ page }) => {
+  await pauseGame(page);
+  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: /^Controls/ }).click();
   await page.getByRole("button", { name: /Move controls/ }).click();
   await page.waitForTimeout(200);
