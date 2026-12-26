@@ -3,6 +3,7 @@ import { App } from "@capacitor/app";
 import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { states } from "../saves/states";
+import { decodeState, encodeState } from "../saves/stateFile";
 import { useSettingsStore } from "../stores/settings";
 import { createPlayClock, playTime } from "../services/playTime";
 import { share } from "../services/share";
@@ -34,6 +35,9 @@ export function useGame(stage, events) {
   let runningSince = 0;
   let autosaved = false;
   let playClock = null;
+  let loading = null;
+  // the moment before the last load, packed like a save: unpacked it is over 20 MB
+  const beforeLoad = shallowRef(null);
 
   const isRunning = computed(() => status.value === "running");
 
@@ -126,6 +130,8 @@ export function useGame(stage, events) {
     session.value = null;
     status.value = "idle";
     downloading.value = false;
+    beforeLoad.value = null;
+    loading = null;
     id = null;
   }
 
@@ -142,12 +148,38 @@ export function useGame(stage, events) {
     return slot;
   }
 
-  async function loadState(file) {
+  /** A second press while loading must not take the loaded moment for the one before it. */
+  const loadState = (file) => (loading ??= restoreFile(file).finally(() => (loading = null)));
+
+  async function restoreFile(file) {
     const target = session.value;
     const state = await states.load(file);
     if (target !== session.value) return;
+    // a game that starts with a state has no moment before it
+    const before = isRunning.value ? target.snapshot() : null;
     target.restore(state);
     autosaved = true;
+    if (before) keep(before);
+  }
+
+  /** Packing takes a moment, so loading does not wait for it. */
+  function keep(snapshot) {
+    const packed = encodeState(snapshot);
+    beforeLoad.value = packed;
+    packed.catch((e) => {
+      console.error("[game] could not keep the moment before loading", e);
+      if (beforeLoad.value === packed) beforeLoad.value = null;
+    });
+  }
+
+  async function undoLoad() {
+    const target = session.value;
+    const packed = beforeLoad.value;
+    if (!packed) return;
+    const state = await decodeState(await packed);
+    if (target !== session.value) return;
+    target.restore(state);
+    beforeLoad.value = null;
   }
 
   async function autosave() {
@@ -209,6 +241,8 @@ export function useGame(stage, events) {
     playedFor,
     saveState,
     loadState,
+    undoLoad,
+    canUndoLoad: computed(() => !!beforeLoad.value),
     /** Calls back with the canvas after every frame. */
     onDraw(listener) {
       drawListeners.add(listener);

@@ -89,10 +89,12 @@
       :has-others="!isTest && store.all.length > 1"
       :has-page="!!page"
       :can-save="!isTest"
+      :can-undo="canUndoLoad"
       :together="!hosting.isAvailable ? '' : !hosting.room.value ? 'off' : hosting.guests.value ? `${hosting.guests.value} joined` : 'on'"
       @resume="closeMenu"
       @save="save"
       @load="load"
+      @undo="undoLoad"
       @restart="restart"
       @exit="exit"
       @speed="speed = $event"
@@ -182,7 +184,7 @@ const game = useGame(stage, {
   onNotice: showToast,
   onProblem: showProblem,
 });
-const { status, error, downloading, isRunning, speed, fastHeld } = game;
+const { status, error, downloading, isRunning, speed, fastHeld, canUndoLoad } = game;
 
 const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
 
@@ -355,11 +357,24 @@ async function load({ file }) {
   try {
     await game.loadState(file);
     haptics.success();
+    showToast("Loaded. Undo it in the menu");
     closeMenu();
   } catch (e) {
     console.error("[player] loading failed", e);
     haptics.error();
     showToast(/newer version/.test(e.message) ? e.message : "This save could not be loaded");
+  }
+}
+
+async function undoLoad() {
+  try {
+    await game.undoLoad();
+    haptics.success();
+    closeMenu();
+  } catch (e) {
+    console.error("[player] undoing failed", e);
+    haptics.error();
+    showToast("The load could not be undone");
   }
 }
 
