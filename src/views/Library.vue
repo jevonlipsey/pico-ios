@@ -13,17 +13,18 @@
       aria-hidden="true"
       data-testid="pull-spinner"
       data-state="idle"
-      class="group absolute top-[calc(env(safe-area-inset-top)+0.25rem)] left-1/2 w-7 h-7 opacity-0 pointer-events-none text-white/50 data-[state=ready]:text-purple-400 data-[state=refreshing]:text-purple-400"
+      class="group absolute top-[calc(env(safe-area-inset-top)+0.25rem)] left-1/2 w-7 h-7 opacity-0 pointer-events-none text-white/70 data-[state=ready]:text-purple-400 data-[state=refreshing]:text-purple-400 data-[state=done]:text-purple-400"
     >
       <svg
-        class="w-full h-full group-data-[state=refreshing]:animate-spin"
+        class="w-full h-full -rotate-90"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         stroke-width="2.5"
         stroke-linecap="round"
       >
-        <path d="M12 3a9 9 0 1 0 9 9" />
+        <circle cx="12" cy="12" r="9" class="opacity-20" />
+        <circle cx="12" cy="12" r="9" pathLength="100" class="pull-ring" />
       </svg>
     </div>
 

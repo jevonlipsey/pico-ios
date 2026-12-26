@@ -247,6 +247,34 @@ describe("directionOf", () => {
 });
 
 describe("places of the touch controls", () => {
+  const CORNERS = ["rewind", "fast"];
+
+  it.each([
+    [393, 340, true],
+    [734, 372, false],
+    [1156, 800, false],
+  ])("rewind and fast forward are in the corners of a %i x %i screen", (width, height, isPortrait) => {
+    const { rewind, fast, ...others } = placeControls(width, height, isPortrait, {}, [0], CORNERS);
+    expect(rewind.x).toBeLessThan(width * 0.12);
+    expect(rewind.y).toBeGreaterThan(height * 0.85);
+    expect(fast.x).toBeCloseTo(width - rewind.x);
+    // nothing else moved because of them
+    expect(others).toEqual(placeControls(width, height, isPortrait));
+  });
+
+  it("they give way to what was moved into the corner before there was one", () => {
+    const moved = { menu: { x: 0.1, y: 0.95 }, lower: { x: 0.9, y: 0.85, scale: 1.4 } };
+    const places = placeControls(393, 340, true, moved, [0], CORNERS);
+    const { rewind, fast, ...others } = places;
+    expect(others).toEqual(placeControls(393, 340, true, moved));
+    for (const corner of [rewind, fast]) {
+      for (const other of Object.values(others)) expect(overlaps(corner, other)).toBe(false);
+    }
+    // unless the player put them there
+    const mine = placeControls(393, 340, true, { ...moved, rewind: { x: 0.1, y: 0.95 } }, [0], CORNERS);
+    expect(overlaps(mine.rewind, mine.menu)).toBe(true);
+  });
+
   const overlaps = (a, b) =>
     Math.abs(a.x - b.x) < (a.width + b.width) / 2 - 1 && Math.abs(a.y - b.y) < (a.height + b.height) / 2 - 1;
 
@@ -256,10 +284,10 @@ describe("places of the touch controls", () => {
     [320, 250, true],
     [1180, 820, false],
   ])("do not overlap or leave a %i x %i screen, for up to 4 players", (width, height, isPortrait) => {
-    const all = [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]].flatMap((players) => [[players, false], [players, true]]);
-    for (const [players, hasRewind] of all) {
-      const places = Object.values(placeControls(width, height, isPortrait, {}, players, hasRewind));
-      expect(places).toHaveLength(players.length * 3 + (hasRewind ? 3 : 2));
+    const all = [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]].flatMap((players) => [[players, []], [players, ["rewind", "fast"]]]);
+    for (const [players, corners] of all) {
+      const places = Object.values(placeControls(width, height, isPortrait, {}, players, corners));
+      expect(places).toHaveLength(players.length * 3 + 2 + corners.length);
       places.forEach((place, i) => {
         expect(place.x - place.width / 2).toBeGreaterThanOrEqual(-0.1);
         expect(place.y + place.height / 2).toBeLessThanOrEqual(height + 0.1);

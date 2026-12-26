@@ -209,17 +209,21 @@ export class EngineSession {
     return this.p8.used();
   }
 
-  get ticks() {
-    return this.p8.ticks();
-  }
-
   copyMemory(bytes) {
     return this.p8.copyInto(bytes);
   }
 
-  /** Shows a part of a canvas instead of the game, until its next frame. */
-  drawPicture(source, [x, y, width, height]) {
-    this.p8.drawPicture(source, x, y, width, height);
+  /** What is on screen, 128 x 128 RGBA in words. Only valid until the next frame. */
+  get pixels() {
+    return this.p8?.pixels() ?? null;
+  }
+
+  /** Lets `write` change them, and shows that until the next frame. */
+  showPixels(write) {
+    const { pixels } = this;
+    if (!pixels) return;
+    write(pixels);
+    this.p8.showPixels();
   }
 
   close() {

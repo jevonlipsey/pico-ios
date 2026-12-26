@@ -89,4 +89,10 @@ const capsule = (width, height, cell, at) =>
   rect(at + cell, at + cell, width - 2 * cell, height - 2 * cell) +
   rect(at, at + 2 * cell, width, height - 4 * cell);
 
+/** Rewind and fast forward. */
+export const pixelKey = (width, height, cell) => ({
+  rim: capsule(width, height, cell, 0),
+  face: capsule(width - 2 * cell, height - 2 * cell, cell, cell),
+});
+
 export const PIXEL_PILL = { width: 48, height: 16, rim: capsule(48, 16, 2, 0), face: capsule(44, 12, 2, 2) };

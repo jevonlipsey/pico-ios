@@ -10,11 +10,14 @@ import { share } from "../services/share";
 import { stemOf } from "../library/names";
 import { EngineSession } from "./EngineSession";
 import { prepareLaunch } from "./launch";
+import { Tape } from "./Tape";
 import { useRewind } from "./useRewind";
 
 const AUTOSAVE_EVERY = 5 * 60 * 1000;
 // shorter visits do not replace the automatic save of a longer one
 const WORTH_SAVING = 15 * 1000;
+// while its button is held
+const FAST = 3;
 
 /**
  * The game on screen: starting, saving, leaving. Reactive, one per player view.
@@ -41,8 +44,12 @@ export function useGame(stage, events) {
   const beforeLoad = shallowRef(null);
 
   const isRunning = computed(() => status.value === "running");
-  const redraw = () => drawListeners.forEach((draw) => draw(session.value.canvas));
-  const rewind = useRewind(session, isRunning, { redraw, onNotice: events.onNotice });
+  const tape = new Tape();
+  const redraw = (target = session.value) => {
+    tape.step();
+    drawListeners.forEach((draw) => draw(target.canvas, target));
+  };
+  const rewind = useRewind(session, isRunning, tape, { redraw, onNotice: events.onNotice });
 
   /** @param {{ param?: string, state?: string }} [launchOptions] */
   async function open(gameId, launchOptions = {}) {
@@ -60,7 +67,7 @@ export function useGame(stage, events) {
       if (id !== gameId || !stage.value) return;
       mine = new EngineSession(launch, {
         onDraw() {
-          drawListeners.forEach((draw) => draw(mine.canvas));
+          redraw(mine);
           rewind.tick();
         },
         onFrame: () => events.onFrame?.(),
@@ -121,7 +128,10 @@ export function useGame(stage, events) {
     target?.setAudioMode(settings.mixAudio ? "ambient" : "auto");
   }
   watch([() => settings.muted, () => settings.volume, () => settings.mixAudio], () => applyAudio());
-  watch([speed, fastHeld], () => session.value?.setSpeed(fastHeld.value ? Math.max(speed.value, 3) : speed.value));
+  watch([speed, fastHeld], () => {
+    session.value?.setSpeed(fastHeld.value ? Math.max(speed.value, FAST) : speed.value);
+    if (!rewind.position.value) tape.play(fastHeld.value ? "fast" : null);
+  });
 
   function stopClock() {
     if (!playClock) return;
@@ -216,6 +226,7 @@ export function useGame(stage, events) {
     if (!session.value || session.value.pauses.has("background")) return;
     session.value.pause("background");
     playTime.flush();
+    rewind.cancel();
     autosave();
   }
   const onVisibility = () => setActive(!document.hidden);
@@ -248,9 +259,10 @@ export function useGame(stage, events) {
     saveState,
     loadState,
     rewind,
+    tape,
     undoLoad,
     canUndoLoad: computed(() => !!beforeLoad.value),
-    /** Calls back with the canvas after every frame. */
+    /** Calls back with the canvas and the session after every frame. */
     onDraw(listener) {
       drawListeners.add(listener);
       return () => drawListeners.delete(listener);

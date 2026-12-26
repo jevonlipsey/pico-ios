@@ -118,9 +118,9 @@
         </div>
       </template>
 
-      <!-- select opens our menu, start the one of the cart. rewind works while held -->
+      <!-- select opens our menu, start the one of the cart -->
       <div
-        v-for="pill in pills"
+        v-for="pill in PILLS"
         :key="pill.name"
         class="control flex flex-col items-center justify-center gap-1"
         :style="styleOf(pill.name)"
@@ -138,6 +138,38 @@
         ></div>
         <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ pill.label }}</span>
       </div>
+
+      <!-- rewind and fast forward, while they are held -->
+      <div
+        v-for="name in corners"
+        :key="name"
+        class="control rounded-xl border"
+        :class="[windClass(wound[name]), { 'is-pressed': wound[name] }]"
+        :style="windStyle(name)"
+        :data-control="name"
+      >
+        <!-- one more pixel on every side for the border -->
+        <svg
+          v-if="skin === 'pixel'"
+          class="absolute -left-px -top-px"
+          :width="windSize(name).width"
+          :height="windSize(name).height"
+          shape-rendering="crispEdges"
+        >
+          <path :d="keyArt[name].rim" fill="#000" />
+          <path :d="keyArt[name].face" :fill="wound[name] ? '#fff1e8' : '#83769c'" />
+        </svg>
+        <svg
+          class="absolute -left-px -top-px"
+          :width="windSize(name).width"
+          :height="windSize(name).height"
+          :viewBox="windSize(name).box"
+          fill="currentColor"
+          shape-rendering="crispEdges"
+        >
+          <path :d="WIND_GLYPHS[name]" />
+        </svg>
+      </div>
     </template>
   </div>
 </template>
@@ -151,8 +183,18 @@ import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
-import { CLASSIC_COLORS, crossClass, GLYPH_SIZE, GLYPHS, PIXEL_COLORS, skinClass } from "./buttonSkins";
-import { PIXEL_PILL, pixelButton, pixelDpad, pixelStick } from "./pixelArt";
+import {
+  CLASSIC_COLORS,
+  CLASSIC_WIND,
+  CLASSIC_WIND_PRESSED,
+  crossClass,
+  GLYPH_SIZE,
+  GLYPHS,
+  PIXEL_COLORS,
+  skinClass,
+  WIND_GLYPHS,
+} from "./buttonSkins";
+import { PIXEL_PILL, pixelButton, pixelDpad, pixelKey, pixelStick } from "./pixelArt";
 
 const props = defineProps({
   isPortrait: Boolean,
@@ -161,12 +203,12 @@ const props = defineProps({
   moved: { type: Object, default: () => ({}) },
   // who plays on this screen, 0 to 7
   players: { type: Array, default: () => [0] },
-  // show the button that goes back in the game
-  hasRewind: Boolean,
+  // which of "rewind" and "fast" there are, besides the buttons of PICO-8
+  corners: { type: Array, default: () => [] },
   // the cart, which may have settings of its own
   game: { type: String, default: "" },
 });
-const emit = defineEmits(["menu", "game-touch", "rewind"]);
+const emit = defineEmits(["menu", "game-touch", "rewind", "fast"]);
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const DIRECTIONS = LEFT | RIGHT | UP | DOWN;
@@ -183,10 +225,9 @@ const CROSS =
 const STICK_RINGS = ["#000", "#83769c", "#000", "#1d2b53"];
 const PILLS = [
   { name: "menu", label: "SELECT" },
-  { name: "rewind", label: "REWIND" },
   { name: "start", label: "START" },
 ];
-const pills = computed(() => PILLS.filter(({ name }) => places.value[name]));
+
 
 const settings = useSettingsStore();
 const own = computed(() => settings.forGame(props.game));
@@ -219,7 +260,7 @@ const pads = computed(() =>
   })),
 );
 const places = computed(() =>
-  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.hasRewind) : null,
+  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.corners) : null,
 );
 const styleOf = (name) => {
   const { x, y, width, height } = places.value[name];
@@ -276,6 +317,47 @@ const buttonStyle = (name) => {
   };
 };
 
+// rewind and fast forward: which are held, and how they look
+const wound = reactive({ rewind: false, fast: false });
+const windClass = (isPressed) => {
+  if (skin.value === "classic") return isPressed ? CLASSIC_WIND_PRESSED : CLASSIC_WIND;
+  if (skin.value === "pixel") return ["border-transparent", isPressed ? "text-[#7e2553]" : "text-[#1d2b53]"];
+  return [skinClass(skin.value), "is-wind"];
+};
+/** Whole pixels, with as many on each side of the arrows. */
+const windSize = (name) => {
+  const { width: w, height: h } = places.value[name];
+  const pixel = Math.max(1, Math.round((h * 0.33) / 7));
+  const [x, y] = [Math.round((w - 9 * pixel) / 2), Math.round((h - 7 * pixel) / 2)];
+  const [width, height] = [9 * pixel + 2 * x, 7 * pixel + 2 * y];
+  return { width, height, pixel, box: `${-x / pixel} ${-y / pixel} ${width / pixel} ${height / pixel}` };
+};
+const windStyle = (name) => {
+  const { width, height } = windSize(name);
+  const { x, y } = places.value[name];
+  return {
+    width: `${width}px`,
+    height: `${height}px`,
+    transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
+  };
+};
+const keyArt = computed(() => {
+  const made = {};
+  if (skin.value !== "pixel" || !places.value) return made;
+  for (const name of props.corners) {
+    const { width, height } = windSize(name);
+    made[name] = pixelKey(width, height, 2);
+  }
+  return made;
+});
+
+function wind(name, isHeld) {
+  if (wound[name] === isHeld) return;
+  wound[name] = isHeld;
+  haptics.impact(isHeld ? ImpactStyle.Medium : ImpactStyle.Light);
+  emit(name, isHeld);
+}
+
 // ---------------------------------------------------------------- touches
 
 // pointer id -> what that finger does until it is lifted
@@ -301,20 +383,16 @@ function onDown(e) {
   e.preventDefault();
   area.value.setPointerCapture?.(e.pointerId);
   fingers.set(e.pointerId, finger);
-  if (["menu", "start", "rewind"].includes(finger.role)) held.value = finger.role;
-  if (finger.role === "rewind") {
-    haptics.impact(ImpactStyle.Light);
-    emit("rewind", true);
-  }
+  if (finger.role === "menu" || finger.role === "start") held.value = finger.role;
+  if (finger.role === "wind") wind(finger.name, true);
   update(finger, point);
 }
 
 /** What a finger that lands here will do. */
 function grab(point) {
-  const { menu, start, rewind } = places.value;
+  const { menu, start } = places.value;
   if (isIn(point, menu, 4)) return { role: "menu" };
   if (isIn(point, start, 4)) return { role: "start", player: players.value[0], bits: PAUSE };
-  if (rewind && isIn(point, rewind, 4)) return { role: "rewind" };
   // exact hits first, because the controls of two players can be close
   for (const slop of [0, SLOP]) {
     for (const { player, dpad: dpadName, buttons } of pads.value) {
@@ -329,6 +407,9 @@ function grab(point) {
       if (buttons.some(({ name }) => isIn(point, places.value[name], slop))) return { role: "buttons", player, buttons };
     }
   }
+  // only exact, and only what nothing else wants: these are easy to hit by accident
+  const corner = props.corners.find((name) => isIn(point, places.value[name], 0));
+  if (corner) return { role: "wind", name: corner };
   // between the two, from where a thumb may roll onto one of them
   for (const { player, buttons } of pads.value) {
     if (isBetween(point, ...buttons.map(({ name }) => places.value[name]))) return { role: "buttons", player, buttons };
@@ -358,7 +439,7 @@ function onUp(e) {
   fingers.delete(e.pointerId);
   if (finger.role === "dpad") sticks[finger.player].x = sticks[finger.player].y = 0;
   if (finger.role === held.value) held.value = "";
-  if (finger.role === "rewind") emit("rewind", false);
+  if (finger.role === "wind") letGo(finger.name);
   send();
   if (finger.role === "menu" && e.type === "pointerup" && isIn(at(e), places.value.menu, 20)) {
     haptics.impact(ImpactStyle.Heavy);
@@ -412,9 +493,14 @@ function send() {
   });
 }
 
+/** Two fingers may have been on it. */
+function letGo(name) {
+  if (![...fingers.values()].some((finger) => finger.name === name)) wind(name, false);
+}
+
 function releaseAll() {
-  if ([...fingers.values()].some(({ role }) => role === "rewind")) emit("rewind", false);
   fingers.clear();
+  for (const name of Object.keys(wound)) wind(name, false);
   held.value = "";
   for (const stick of sticks) stick.x = stick.y = 0;
   send();

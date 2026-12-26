@@ -1,47 +1,48 @@
+import { Reel } from "./reel";
 import { bufferSize } from "./rewindHistory";
 
 const EVERY = 500;
 /** Moments that are kept: 30 seconds. */
 export const LIMIT = 60;
-const SIZE = 128;
-const COLUMNS = 8;
+const PICTURE = 1000 / 30;
 // too slow for this device: copies that take longer than this, or that find
 // the last one still being packed, for most of the last ones
 const SLOW_COPY = 10;
 const CHECKED = 20;
+// then only every fourth frame gets a picture
+const SLOW_PICTURE = 2;
 
 /*
- * Keeps the last 30 seconds of a running game. Every half second the memory of
- * the engine is copied, which takes a millisecond or two. A worker packs what
- * changed. Two buffers take turns, so nothing is allocated while playing.
+ * Keeps the last 30 seconds of a running game, in two ways:
  *
- * Each moment also has a small picture, so that going through them does not
- * touch the game. Only `goTo` does.
+ * - Moments, the whole memory of the engine every half second. These are what
+ *   the game can go on from. Copying takes a millisecond or two, and a worker
+ *   packs what changed. Two buffers take turns, nothing is allocated.
+ * - Pictures, 30 per second. These are only for looking at, see reel.js.
+ *
+ * Every moment also has its picture, so nothing jumps when the game goes on.
+ * Times are in ms of playing, pauses do not count.
  *
  * `onStop(reason)` is called when it cannot go on: "slow" or "failed".
  */
 export class Rewind {
   constructor(session, { onStop, now = () => performance.now(), createWorker = startWorker } = {}) {
-    this.session = session;
-    this.onStop = onStop;
-    this.now = now;
-    this.createWorker = createWorker;
-    this.last = now();
+    Object.assign(this, { session, onStop, now, createWorker });
     this.checks = [];
-    this.pictures = Object.assign(document.createElement("canvas"), {
-      width: SIZE * COLUMNS,
-      height: SIZE * Math.ceil((LIMIT + 2) / COLUMNS),
-    }).getContext("2d");
+    this.every = PICTURE;
+    this.pictureCost = 0;
+    this.time = 0;
+    this.lastFrame = null;
     this.begin();
   }
 
   /** With nothing in it. Also when the game has outgrown the buffers. */
   begin() {
     this.worker?.terminate();
-    this.moments = []; // { time, slot }, the oldest first
-    this.count = 0;
-    this.time = 0; // played, in ms
-    this.ticks = null;
+    this.moments = []; // times, the oldest first
+    this.reel = new Reel();
+    this.lastMoment = this.time;
+    this.lastPicture = -Infinity;
     this.size = bufferSize(this.session.memoryUsed);
     this.buffers = [new ArrayBuffer(this.size), new ArrayBuffer(this.size)];
     this.waiting = null;
@@ -64,28 +65,47 @@ export class Rewind {
 
   /** After every frame. */
   tick() {
-    if (this.closed) return;
-    this.countTime();
+    if (this.closed || this.isBusy) return;
     const start = this.now();
-    if (this.isBusy || start - this.last < EVERY) return;
-    this.last = start;
-    if (this.session.memoryUsed > this.size) return this.begin();
-    const buffer = this.buffers.pop();
-    if (!buffer) return this.check(true);
+    // a longer gap was a pause
+    const passed = start - (this.lastFrame ?? start);
+    this.time += passed < 250 ? passed : PICTURE / 2;
+    this.lastFrame = start;
 
-    const { used, ticks } = this.session.copyMemory(new Uint8Array(buffer));
-    this.worker.postMessage({ type: "add", moment: { buffer, used, ticks } }, [buffer]);
-    this.moments.push({ time: this.time, slot: this.drawPicture() });
-    if (this.moments.length > LIMIT + 1) this.moments.shift();
-    this.check(this.now() - start > SLOW_COPY);
+    // frames are not exactly on time
+    if (this.time - this.lastMoment >= EVERY - 4) this.addMoment(start);
+    else if (this.time - this.lastPicture >= this.every - 4) this.addPicture();
   }
 
-  /** The clock of the game jumps when a save is loaded, and is off while it is paused. */
-  countTime() {
-    const { ticks } = this.session;
-    const passed = ticks - (this.ticks ?? ticks);
-    if (passed > 0 && passed < 1000) this.time += passed;
-    this.ticks = ticks;
+  addPicture() {
+    if (this.lastPicture === this.time) return true;
+    const start = this.now();
+    const { pixels } = this.session;
+    if (!pixels) return false;
+    this.reel.add(this.time, pixels);
+    this.lastPicture = this.time;
+    // about the last second
+    this.pictureCost += (this.now() - start - this.pictureCost) / 30;
+    if (this.pictureCost > SLOW_PICTURE) this.every = PICTURE * 2;
+    return true;
+  }
+
+  addMoment(start) {
+    this.lastMoment = this.time;
+    if (this.session.memoryUsed > this.size) return this.begin();
+    const buffer = this.buffers.pop();
+    if (!buffer) {
+      this.addPicture();
+      return this.check(true);
+    }
+    const { used, ticks } = this.session.copyMemory(new Uint8Array(buffer));
+    this.worker.postMessage({ type: "add", moment: { buffer, used, ticks } }, [buffer]);
+    this.check(this.now() - start > SLOW_COPY);
+    if (this.closed) return;
+    this.addPicture();
+    this.moments.push(this.time);
+    if (this.moments.length > LIMIT + 1) this.moments.shift();
+    this.reel.dropBefore(this.moments[0]);
   }
 
   check(isSlow) {
@@ -95,68 +115,65 @@ export class Rewind {
     this.checks.shift();
   }
 
-  /** The place of a moment in the sheet with all pictures. */
-  at = (slot) => [(slot % COLUMNS) * SIZE, Math.floor(slot / COLUMNS) * SIZE, SIZE, SIZE];
-
-  // the last place is for the picture that is on screen when going back starts
-  drawPicture(slot = this.count++ % (LIMIT + 1)) {
-    this.pictures.imageSmoothingEnabled = false;
-    this.pictures.drawImage(this.session.canvas, ...this.at(slot));
-    return slot;
-  }
-
   // -------------------------------------------------------------- going back
 
-  /** How far one can go back. */
+  /** How many moments the game can go on from. */
   get length() {
     return this.closed ? 0 : this.moments.length;
   }
 
+  /** The first time to go back to. The last one is `time`. */
+  get oldest() {
+    return this.moments[0];
+  }
+
+  /** Before going back: what is on screen is the last picture. */
   hold() {
-    this.drawPicture(LIMIT + 1);
+    this.addPicture();
+    this.shown = -1;
   }
 
-  /** Where to begin: a moment that just was would not look like going back. */
-  get first() {
-    const newest = this.moments.at(-1);
-    return this.length > 1 && this.time - newest.time < EVERY / 2 ? 2 : 1;
+  /** Shows the picture of a time in the paused game. */
+  show(time) {
+    const place = this.reel.find(time);
+    if (place === this.shown || !this.reel.length) return;
+    this.shown = place;
+    this.session.showPixels((pixels) => this.reel.read(place, pixels));
   }
 
-  moment = (back) => this.moments[this.moments.length - back];
-
-  /** @param {number} back 1 is the newest moment, 0 where the game was */
-  seconds(back) {
-    return back ? (this.time - this.moment(back).time) / 1000 : 0;
+  /** The time closest to this one that the game can go on from. */
+  closest(time) {
+    // where the game was needs nothing
+    return [...this.moments, this.time].reduce((best, at) => (Math.abs(at - time) <= Math.abs(best - time) ? at : best));
   }
 
-  /** Shows a moment on the canvas of the paused game. */
-  show(back) {
-    this.session.drawPicture(this.pictures.canvas, this.at(back ? this.moment(back).slot : LIMIT + 1));
-  }
-
-  /** Puts the game there. What came after it is gone. */
-  async goTo(back) {
-    if (!back || this.closed || this.isBusy) return;
+  /**
+   * Gets a moment ready. Resolves to a function that puts the game there, what
+   * came after it is gone then.
+   */
+  async prepare(time) {
+    const nothing = () => {};
+    const place = this.moments.indexOf(time);
+    if (place < 0 || this.closed || this.isBusy) return nothing;
     this.isBusy = true;
-    try {
-      if (!this.buffers.length) await new Promise((resolve) => (this.waiting = resolve));
-      if (this.closed) return;
-      const buffer = this.buffers.pop();
-      const moment = await new Promise((resolve) => {
-        this.answer = resolve;
-        this.worker.postMessage({ type: "back", count: back - 1, buffer }, [buffer]);
-      });
-      if (!moment || this.closed) return;
-      this.session.restore({ heap: new Uint8Array(moment.buffer, 0, moment.used), ticks: moment.ticks });
-      this.buffers.push(moment.buffer);
-      this.moments.length -= back - 1;
-      this.count = this.moment(1).slot + 1;
-      this.time = this.moment(1).time;
-      this.ticks = null;
-      this.last = this.now();
-    } finally {
+    if (!this.buffers.length) await new Promise((resolve) => (this.waiting = resolve));
+    if (this.closed) return nothing;
+    const buffer = this.buffers.pop();
+    const moment = await new Promise((resolve) => {
+      this.answer = resolve;
+      this.worker.postMessage({ type: "back", count: this.moments.length - 1 - place, buffer }, [buffer]);
+    });
+    if (!moment || this.closed) return nothing;
+    return () => {
       this.isBusy = false;
-    }
+      if (this.closed) return;
+      this.buffers.push(moment.buffer);
+      this.moments.length = place + 1;
+      this.reel.dropAfter(time);
+      this.time = this.lastMoment = this.lastPicture = time;
+      this.lastFrame = null;
+      this.session.restore({ heap: new Uint8Array(moment.buffer, 0, moment.used), ticks: moment.ticks });
+    };
   }
 
   // ------------------------------------------------------------------- end
@@ -174,8 +191,7 @@ export class Rewind {
     this.answer?.(null);
     this.buffers = [];
     this.moments = [];
-    // iOS keeps the memory of a canvas for a while otherwise
-    this.pictures.canvas.width = this.pictures.canvas.height = 0;
+    this.reel = new Reel();
   }
 }
 

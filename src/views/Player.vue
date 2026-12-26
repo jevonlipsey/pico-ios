@@ -8,11 +8,12 @@
     <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
       <div ref="stage" class="absolute inset-0" data-testid="stage"></div>
       <CrtScreen
-        v-if="own.shader !== 'off' && isRunning"
+        v-if="isRunning"
         :key="own.shader"
         :look="own.shader"
         :source="game.session.value?.canvas"
         :on-draw="game.onDraw"
+        :tape="game.tape"
       />
       <div
         class="absolute inset-0"
@@ -57,7 +58,8 @@
         v-if="rewindAt && isRewindOpen"
         :position="rewindAt"
         :is-below="isPortrait && !settings.hideControls"
-        @go="rewind.goTo"
+        @go="rewind.slideTo($event)"
+        @move="rewind.slideBy($event)"
         @done="closeRewind()"
         @cancel="closeRewind({ cancel: true })"
       />
@@ -76,9 +78,10 @@
         :is-editing="isEditing"
         :moved="moved"
         :players="settings.touchPlayers"
-        :has-rewind="settings.rewind"
+        :corners="corners"
         @menu="openMenu"
         @rewind="holdRewind"
+        @fast="fastHeld = $event"
         @game-touch="onGameTouch"
       />
       <ControlsEditor
@@ -361,7 +364,7 @@ function openMenu() {
     return;
   }
   if (isMenuOpen.value || isRewindOpen.value) return;
-  rewind.close({ cancel: true });
+  rewind.cancel();
   tapMouse.reset();
   menuStart.value = "";
   game.session.value.pause("menu");
@@ -450,6 +453,8 @@ const openPage = () => window.open(page.value, "_system");
 
 // ------------------------------------------------------------------ rewind
 
+const corners = computed(() => (settings.rewind ? ["rewind", "fast"] : ["fast"]));
+
 function holdRewind(isHeld) {
   if (!isHeld) return rewind.release();
   if (isRunning.value && !isMenuOpen.value && !isRewindOpen.value) rewind.hold();
@@ -461,7 +466,8 @@ function openRewind() {
 
 /** Cancelling goes back to the menu, where it was opened. */
 async function closeRewind(options) {
-  await rewind.close(options);
+  if (options?.cancel) rewind.cancel();
+  else await rewind.finish();
   isRewindOpen.value = false;
   menuStart.value = "Rewind";
   if (!options?.cancel) closeMenu();

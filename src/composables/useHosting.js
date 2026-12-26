@@ -1,7 +1,6 @@
 import { onUnmounted, ref, shallowRef } from "vue";
 import { inputManager } from "../input/InputManager";
 import { HostRoom } from "../nearby/HostRoom";
-import { SIZE } from "../nearby/protocol";
 import { nearby } from "../nearby/transport";
 import { useSettingsStore } from "../stores/settings";
 import { useToast } from "./useToast";
@@ -12,8 +11,7 @@ export function useHosting() {
   const { showToast } = useToast();
   const room = shallowRef(null);
   const guests = ref(0);
-  let context = null;
-  let picture = null;
+  let last = null; // the session that was drawn last
 
   // players who are at this device already
   function takenSeats() {
@@ -30,7 +28,7 @@ export function useHosting() {
         if (event === "closed") room.value = null;
         else showToast(`Player ${player + 1} ${event}`);
         // the game may be paused, so there is no next frame to wait for
-        if (event === "joined" && picture) draw(picture);
+        if (event === "joined" && last) draw(last.canvas, last);
       },
     });
     mine.setInfo({ game: name });
@@ -45,16 +43,9 @@ export function useHosting() {
     }
   }
 
-  function draw(canvas) {
-    picture = canvas;
-    room.value?.draw(() => {
-      context ??= Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE }).getContext("2d", {
-        willReadFrequently: true,
-      });
-      context.imageSmoothingEnabled = false;
-      context.drawImage(canvas, 0, 0, SIZE, SIZE);
-      return context.getImageData(0, 0, SIZE, SIZE).data;
-    });
+  function draw(canvas, session) {
+    last = session;
+    room.value?.draw(() => session.pixels);
   }
 
   const close = () => room.value?.close();

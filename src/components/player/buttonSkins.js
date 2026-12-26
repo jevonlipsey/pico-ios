@@ -34,6 +34,9 @@ export const CLASSIC_COLORS = {
   o: "bg-red-500/20 border-red-500/50",
   x: "bg-blue-500/20 border-blue-500/50",
 };
+/** Rewind and fast forward, in the looks that are not drawn or in style.css. */
+export const CLASSIC_WIND = "border-white/15 bg-white/10 text-white/70 shadow-sm";
+export const CLASSIC_WIND_PRESSED = "border-white/60 bg-white/60 text-black";
 export const PIXEL_COLORS = {
   o: { face: "#ff004d", glint: "#ff77a8" },
   x: { face: "#29adff", glint: "#c2c3c7" },
@@ -46,4 +49,9 @@ const pixelPath = (rows) =>
 export const GLYPHS = {
   o: pixelPath([" ##### ", "#######", "##   ##", "##   ##", "##   ##", "#######", " ##### "]),
   x: pixelPath(["##   ##", "### ###", " ##### ", "  ###  ", " ##### ", "### ###", "##   ##"]),
+};
+/** << and >>, 9 by 7. */
+export const WIND_GLYPHS = {
+  rewind: pixelPath(["   ##  ##", "  ##  ## ", " ##  ##  ", "##  ##   ", " ##  ##  ", "  ##  ## ", "   ##  ##"]),
+  fast: pixelPath(["##  ##   ", " ##  ##  ", "  ##  ## ", "   ##  ##", "  ##  ## ", " ##  ##  ", "##  ##   "]),
 };

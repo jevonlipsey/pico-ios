@@ -100,6 +100,7 @@
   /* solid buttons in the colours of old and new gamepads */
   .touch-color-shapes {
     --base: #a9abb3;
+    --wind: #2c2e35;
     --knob: #6d7079;
     --o-face: #24262b;
     --o-letter: #ff6b6b;
@@ -153,6 +154,16 @@
   }
   .touch-color.is-pressed {
     background: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)), var(--face, var(--base));
+  }
+  /* rewind and fast forward */
+  .touch-color.is-wind {
+    --letter: var(--wind, #fff);
+  }
+  .touch-color.is-wind.is-pressed,
+  .touch-glass.is-wind.is-pressed,
+  .touch-line.is-wind.is-pressed {
+    color: #16161a;
+    background: rgba(255, 255, 255, 0.8);
   }
   .touch-color-cross path {
     fill: var(--base);
@@ -218,6 +229,28 @@
       linear-gradient(180deg, #1a0a2e 0%, #0d0015 40%, #000000 100%);
     image-rendering: pixelated;
   }
+}
+
+/* pull to refresh: the ring closes with the pull, opens to turn, and closes when done */
+.pull-ring {
+  stroke-dasharray: calc(var(--part, 0) * 100) 200;
+  transform-origin: center;
+}
+[data-state="refreshing"] .pull-ring,
+[data-state="done"] .pull-ring {
+  transition: stroke-dasharray 0.3s ease-in-out;
+  animation: pull-turn 0.8s linear infinite;
+}
+@keyframes pull-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-state="refreshing"] .pull-ring {
+  stroke-dasharray: 72 200;
+}
+[data-state="done"] .pull-ring {
+  stroke-dasharray: 100 200;
 }
 
 .no-scrollbar::-webkit-scrollbar {

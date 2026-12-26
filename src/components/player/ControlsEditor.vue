@@ -16,7 +16,7 @@
       class="absolute left-0 top-0 border-2 border-dashed cursor-move"
       :class="[
         name === selected ? 'border-purple-400 bg-purple-500/20' : 'border-white/40 bg-white/5',
-        /upper|lower/.test(name) ? 'rounded-full' : 'rounded-2xl',
+        /upper|lower/.test(name) ? 'rounded-full' : /rewind|fast/.test(name) ? 'rounded-xl' : 'rounded-2xl',
         { 'border-solid !bg-purple-500/50': name === carried },
       ]"
       :style="boxStyle(name)"
@@ -80,6 +80,7 @@ const LABELS = {
   lower: settings.swapButtons ? "O" : "X",
   menu: "Select",
   rewind: "Rewind",
+  fast: "Fast forward",
   start: "Start",
 };
 const labelOf = (name) => {

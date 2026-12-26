@@ -18,8 +18,8 @@
         min="0"
         :max="position.length"
         step="1"
-        :value="position.length - position.back"
-        @input="$emit('go', position.length - Number($event.target.value))"
+        :value="position.at"
+        @input="$emit('go', Number($event.target.value))"
         @nav-step="step"
         @click="$event.detail || $emit('done')"
       />
@@ -34,19 +34,19 @@
 <script setup>
 import { computed, ref } from "vue";
 import { useNavigation } from "../../composables/useNavigation";
+import { PRESS } from "../../engine/useRewind";
 
 const props = defineProps({
-  // see useRewind
+  // see useRewind. the slider is in ms, from the first moment to where the game was
   position: { type: Object, required: true },
   // there is space below the picture
   isBelow: Boolean,
 });
-const emit = defineEmits(["go", "done", "cancel"]);
+const emit = defineEmits(["go", "move", "done", "cancel"]);
 
 const root = ref(null);
 useNavigation(root, { onBack: () => emit("cancel") });
 
-const label = computed(() => (props.position.back ? `${props.position.seconds.toFixed(1)} seconds back` : "Now"));
-// to the left is back in time, like on the slider
-const step = ({ detail }) => emit("go", props.position.back - detail);
+const label = computed(() => (props.position.seconds >= 0.05 ? `${props.position.seconds.toFixed(1)} seconds back` : "Now"));
+const step = ({ detail }) => emit("move", detail * PRESS);
 </script>

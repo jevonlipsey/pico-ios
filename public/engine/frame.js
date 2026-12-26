@@ -41,7 +41,9 @@ var P8 = {
   muted: false,
   paused: false,
   running: false,
-  speed: 1,
+  speed: 1, // where it should be
+  rate: 1, // and is, on the way there
+  extra: 0, // parts of a frame that are left
   bootSpeed: 1,
 
   call: function (name) {
@@ -135,16 +137,22 @@ var P8 = {
   /*
    * The engine paces itself with a clock and draws at most one frame per
    * callback. To run faster, step the clock by a frame and call it again.
+   * Changes of the speed take a moment, like with a tape.
    */
   installClock: function () {
     var FRAME = 1000 / 60;
+    var RAMP = 9; // frames
     var runIter = Browser.mainLoop.runIter;
     Browser.mainLoop.runIter = function (func) {
       // last moment to read gamepads before the cart does
       P8.call("onFrame");
       runIter(func);
-      var speed = P8.running ? P8.speed : P8.bootSpeed;
-      for (var i = 1; i < speed && !P8.paused; i++) {
+      if (P8.running) {
+        P8.rate += (P8.speed - P8.rate) / RAMP;
+        if (Math.abs(P8.speed - P8.rate) < 0.05) P8.rate = P8.speed;
+        P8.extra += P8.rate - 1;
+      } else P8.extra = P8.bootSpeed - 1;
+      for (; P8.extra >= 1 && !P8.paused; P8.extra--) {
         Module.pocket8ClockOffset += FRAME;
         runIter(func);
       }
@@ -249,15 +257,21 @@ var P8 = {
     return { used: used, ticks: P8.ticks() };
   },
 
-  /** Shows a part of another canvas, until the next frame. */
-  drawPicture: function (source, x, y, width, height) {
-    var canvas = Module.canvas;
-    var context = canvas.getContext("2d");
-    context.save();
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.imageSmoothingEnabled = false;
-    context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
-    context.restore();
+  /** What is on screen as 128 x 128 pixels, without asking the canvas for it. */
+  pixels: function () {
+    var surface = window.SDL && SDL.surfaces[SDL.screen];
+    var image = surface && surface.image;
+    if (!image || image.width !== 128 || image.height !== 128) return null;
+    if (P8.image !== image) {
+      P8.image = image;
+      P8.words = new Uint32Array(image.data.buffer);
+    }
+    return P8.words;
+  },
+
+  /** Shows what was written to `pixels`, until the next frame. */
+  showPixels: function () {
+    SDL.surfaces[SDL.screen].ctx.putImageData(P8.image, 0, 0);
   },
 
   restore: function (heap, ticks) {
