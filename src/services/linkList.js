@@ -8,9 +8,9 @@ const PAUSE = 1000; // between two downloads, to be kind to the sites
 const OFFLINE_AFTER = 3; // network errors in a row
 
 // in this order: a markdown link, an address, an id as PICO-8 players write it
-const ADDRESS = String.raw`(?:(?:https?|pocket8):\/\/|(?<![\w.@/-])(?:www\.|(?:[a-z0-9-]+\.itch\.io|lexaloffle\.com)\/))[^\s<>"'\x60]+`;
+const ADDRESS = String.raw`(?:(?:https?|pocket8):\/\/|(?:www\.|(?:[a-z0-9-]+\.itch\.io|lexaloffle\.com)\/))[^\s<>"'\x60]+`;
 const LINK = new RegExp(
-  String.raw`\[([^\]\n]{0,200})\]\(\s*<?(${ADDRESS}?)>?(?:\s+"[^"\n]*")?\s*\)|(${ADDRESS})|(?<![\w&?=/#])#([a-z0-9_]+-\d{1,5})(?![\w-])`,
+  String.raw`\[([^\]\n]{0,200})\]\(\s*<?(${ADDRESS}?)>?(?:\s+"[^"\n]*")?\s*\)|(${ADDRESS})|#([a-z0-9_]+-\d{1,5})(?![\w-])`,
   "gi",
 );
 
@@ -18,7 +18,7 @@ const LINK = new RegExp(
 function trimAddress(address, before) {
   const count = (c) => address.split(c).length - 1;
   for (;;) {
-    const last = address.at(-1);
+    const last = address.slice(-1);
     const isOutside =
       ".,;:!?*~|。、，）".includes(last) ||
       (last === "_" && before.endsWith("_")) ||
@@ -28,6 +28,12 @@ function trimAddress(address, before) {
     if (!isOutside) return address;
     address = address.slice(0, -1);
   }
+}
+
+/** Part of a longer word, so no id and no address. No lookbehind before iOS 16.4. */
+function isInWord(line, { 0: found, index }) {
+  if (found.startsWith("[") || found.includes("://")) return false;
+  return (found.startsWith("#") ? /[\w&?=/#]/ : /[\w.@/-]/).test(line.charAt(index - 1));
 }
 
 /** The words next to a link, without list and markdown decoration. */
@@ -81,7 +87,7 @@ export function findLinks(text, parseLink) {
   const found = new Map();
   let above = ""; // the line before, for a link that stands alone
   for (const line of String(text).split(/\r\n?|\n/)) {
-    const matches = [...line.matchAll(LINK)];
+    const matches = [...line.matchAll(LINK)].filter((match) => !isInWord(line, match));
     let from = 0;
     for (const [i, match] of matches.entries()) {
       const [whole, label, marked, bare, id] = match;

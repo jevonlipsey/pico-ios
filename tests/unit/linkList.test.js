@@ -63,6 +63,11 @@ describe("findLinks", () => {
     ]);
   });
 
+  it("takes no address or id out of a longer word", () => {
+    expect(find("me@lexaloffle.com/x, a.b.itch.io/x, page#snek-8")).toEqual([]);
+    expect(find("www.lexaloffle.com/bbs/?tid=3")).toHaveLength(1);
+  });
+
   it("names a link that stands alone", () => {
     const links = find(`Low Knight\nhttps://krajzeg.itch.io/low-knight\n\n${BBS}?tid=31736\n\nhttps://a.itch.io/virtua-racing`);
     expect(links.map((l) => l.title)).toEqual(["Low Knight", "BBS thread 31736", "virtua racing"]);
