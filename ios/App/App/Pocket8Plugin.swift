@@ -2,9 +2,10 @@ import Capacitor
 import Foundation
 import UIKit
 import UniformTypeIdentifiers
+import WidgetKit
 
 /// What the web view cannot do itself: read the exact bytes of a copied
-/// picture, notice a copied link, set the menu of the app's icon, and use a folder outside the app to sync with other devices.
+/// picture, notice a copied link, set the menu of the app's icon and the widget, and use a folder outside the app to sync with other devices.
 /// The JavaScript side is in src/services/picker.js and src/sync/folder.js.
 @objc(Pocket8Plugin)
 public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
@@ -66,9 +67,10 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Home screen
 
-    /// The menu of the app's icon. SceneDelegate opens the links.
+    /// The menu of the app's icon and the widget. SceneDelegate opens the links.
     @objc func setShortcuts(_ call: CAPPluginCall) {
-        let items = (call.getArray("items") ?? []).compactMap { item -> UIApplicationShortcutItem? in
+        let games = call.getArray("items") ?? []
+        let items = games.compactMap { item -> UIApplicationShortcutItem? in
             guard let item = item as? [String: Any],
                   let title = item["title"] as? String, let url = item["url"] as? String
             else { return nil }
@@ -83,7 +85,23 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
             UIApplication.shared.shortcutItems = items
             // Siri knows the games by name, see Shortcuts.swift
             if #available(iOS 16.0, *) { Pocket8Shortcuts.updateAppShortcutParameters() }
+            self.updateWidget(games)
             call.resolve()
+        }
+    }
+
+    private func updateWidget(_ items: JSArray) {
+        guard let folder = SharedGames.folder else { return }
+        let games = items.compactMap { item -> SharedGame? in
+            guard let item = item as? [String: Any],
+                  let title = item["title"] as? String, let url = item["url"] as? String
+            else { return nil }
+            let changed = (item["changed"] as? NSNumber)?.doubleValue ?? 0
+            return SharedGame(title: title, url: url, cart: item["cart"] as? String, changed: changed)
+        }
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        if SharedGames.write(games, carts: documents.appendingPathComponent("Carts"), to: folder) {
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 
