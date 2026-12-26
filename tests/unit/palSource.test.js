@@ -16,7 +16,7 @@ describe("the AltStore PAL source", () => {
     const [app] = makePalSource(source, [{ buildVersion: "15" }, { buildVersion: "16" }], files, release).apps;
     const base = "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0";
     expect(app).toMatchObject({ marketplaceID: "6758171942", bundleIdentifier: "com.jevon.pocket8" });
-    expect(app.appPermissions).toEqual({ entitlements: [], privacy: { a: "b" } });
+    expect(app.appPermissions).toEqual({ entitlements: ["com.apple.security.application-groups"], privacy: { a: "b" } });
     expect(app.versions.map((v) => v.buildVersion)).toEqual(["16", "15"]);
     expect(app.versions[0]).toMatchObject({
       downloadURL: `${base}/manifest.json`,

@@ -36,7 +36,7 @@ export function makePalSource(source, versions, files, release) {
   const apps = files.filter(({ path }) => path.endsWith(".ipa"));
   if (!apps.length) throw new Error("This is not a complete package, it has no .ipa files.");
 
-  const { versions: _, appPermissions: __, ...app } = source.apps[0];
+  const { versions: _, appPermissions: permissions, ...app } = source.apps[0];
   const version = {
     version: release.version,
     buildVersion: release.build,
@@ -55,7 +55,7 @@ export function makePalSource(source, versions, files, release) {
         ...app,
         marketplaceID: MARKETPLACE_ID,
         versions: [version, ...versions.filter((v) => v.buildVersion !== release.build)],
-        appPermissions: { entitlements: [], privacy: release.privacy },
+        appPermissions: { entitlements: permissions?.entitlements || [], privacy: release.privacy },
       },
     ],
   };

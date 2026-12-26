@@ -8,7 +8,7 @@
 ## AltStore and SideStore
 
 1. Add the IPA to a GitHub release.
-2. Add the version to `altstore.json`. It is read from `main`, so merging it ships it. If the app asks for a new permission (`NS...UsageDescription` in `Info.plist`), list it there too.
+2. Add the version to `altstore.json`. It is read from `main`, so merging it ships it. If the app asks for a new permission (`NS...UsageDescription` in `Info.plist`) or entitlement (`App.entitlements`), list it there too.
 
 ## AltStore PAL (EU, Japan, Brazil)
 

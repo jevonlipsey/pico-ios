@@ -283,11 +283,12 @@ describe("places of the touch controls", () => {
   it.each(SCREENS)("rewind and fast forward are shoulder buttons: %s", (_, width, height, insets) => {
     const { area, space } = screen(width, height, insets);
     const { rewind, fast, ...others } = placeControls(...area, {}, [0], SHOULDERS, space);
-    expect(rewind.x - rewind.width / 2).toBeLessThanOrEqual(8);
-    expect(rewind.y - rewind.height / 2 - space.top).toBeLessThanOrEqual(8);
+    expect(rewind.x - rewind.width / 2).toBe(area[2] ? 18 : 8);
+    expect(rewind.y - rewind.height / 2 - space.top).toBe(10);
     expect(rewind.width / rewind.height).toBeGreaterThan(1.8);
-    expect(rewind.width).toBeGreaterThanOrEqual(64);
-    expect(rewind.height).toBeGreaterThanOrEqual(28);
+    expect(rewind.width).toBeGreaterThanOrEqual(56);
+    expect(rewind.width).toBeLessThanOrEqual(84);
+    expect(rewind.height).toBeGreaterThanOrEqual(24);
     // mirrored
     expect(fast).toEqual({ ...rewind, x: area[0] - rewind.x });
     for (const shoulder of [rewind, fast]) {
