@@ -20,7 +20,7 @@
     <template v-if="places">
       <template v-for="pad in pads" :key="pad.player">
         <!-- directions -->
-        <div class="control" :style="styleOf(pad.dpad)" :data-control="pad.dpad">
+        <div class="control" :class="{ 'is-flat': skin === 'pixel', 'is-thumbed': sticks[pad.player].held }" :style="styleOf(pad.dpad)" :data-control="pad.dpad">
           <!-- the pixel look is drawn in whole pixels, see pixelArt.js -->
           <template v-if="skin === 'pixel'">
             <template v-if="own.useJoystick">
@@ -28,7 +28,7 @@
                 <path v-for="(path, i) in art[pad.dpad].base" :key="i" :d="path" :fill="STICK_RINGS[i]" />
               </svg>
               <svg
-                class="absolute"
+                class="knob absolute"
                 :width="art[pad.dpad].knob.size"
                 :height="art[pad.dpad].knob.size"
                 :style="{
@@ -58,7 +58,7 @@
             :class="face('border-2 border-white/10 bg-white/5')"
           >
             <div
-              class="absolute w-1/3 h-1/3 top-1/3 left-1/3 rounded-full"
+              class="knob absolute w-1/3 h-1/3 top-1/3 left-1/3 rounded-full"
               :class="face('bg-white/20 shadow-lg border border-white/10', masks[pad.player] & DIRECTIONS)"
               :style="{ transform: `translate3d(${sticks[pad.player].x}px, ${sticks[pad.player].y}px, 0)` }"
             ></div>
@@ -74,6 +74,7 @@
                 v-for="arm in ARMS"
                 :key="arm.bit"
                 :d="arm.path"
+                :class="{ 'is-held': masks[pad.player] & arm.bit }"
                 :fill="masks[pad.player] & arm.bit ? 'rgba(255,255,255,0.45)' : undefined"
               />
               <rect x="36" y="36" width="28" height="28" stroke="none" />
@@ -84,9 +85,14 @@
             <g transform="translate(5,5)" :class="crossClass(skin)">
               <path v-if="skin === 'outline'" :d="CROSS" class="under" />
               <path :d="CROSS" />
-              <template v-for="arm in ARMS" :key="arm.bit">
-                <path v-if="masks[pad.player] & arm.bit" :d="arm.path" class="is-pressed" />
-              </template>
+              <!-- always there, so that letting go can fade -->
+              <path
+                v-for="arm in ARMS"
+                :key="arm.bit"
+                :d="arm.path"
+                class="arm is-pressed"
+                :class="{ 'is-held': masks[pad.player] & arm.bit }"
+              />
             </g>
           </svg>
           <span v-if="pads.length > 1" class="absolute top-0 left-0 text-[10px] font-bold text-white/50">P{{ pad.player + 1 }}</span>
@@ -97,7 +103,7 @@
           v-for="button in pad.buttons"
           :key="button.name"
           class="control rounded-full border"
-          :class="buttonClass(button, masks[pad.player] & button.bit)"
+          :class="[buttonClass(button, masks[pad.player] & button.bit), { 'is-flat': skin === 'pixel', 'is-down': masks[pad.player] & button.bit }]"
           :style="buttonStyle(button.name)"
           :data-control="button.name"
           :data-button="button.label"
@@ -125,17 +131,18 @@
         v-for="pill in PILLS"
         :key="pill.name"
         class="control flex flex-col items-center justify-center gap-1"
+        :class="{ 'is-flat': skin === 'pixel', 'is-thumbed': held === pill.name }"
         :style="styleOf(pill.name)"
         :data-control="pill.name"
       >
         <!-- not tilted, which would blur its pixels -->
-        <svg v-if="skin === 'pixel'" :width="PIXEL_PILL.width" :height="PIXEL_PILL.height" shape-rendering="crispEdges">
+        <svg v-if="skin === 'pixel'" class="pill" :width="PIXEL_PILL.width" :height="PIXEL_PILL.height" shape-rendering="crispEdges">
           <path :d="PIXEL_PILL.rim" fill="#000" />
           <path :d="PIXEL_PILL.face" :fill="held === pill.name ? '#fff1e8' : '#83769c'" />
         </svg>
         <div
           v-else
-          class="w-12 h-4 rounded-full -rotate-12"
+          class="pill w-12 h-4 rounded-full -rotate-12"
           :class="face(['border border-white/10 shadow-sm', held === pill.name ? 'bg-white/50' : 'bg-white/20'], held === pill.name)"
         ></div>
         <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ pill.label }}</span>
@@ -146,7 +153,7 @@
         v-for="name in shoulders"
         :key="name"
         class="control border"
-        :class="[windClass(wound[name]), { 'is-pressed': wound[name] }]"
+        :class="[windClass(wound[name]), { 'is-pressed is-down': wound[name], 'is-flat': skin === 'pixel' }]"
         :style="windStyle(name)"
         :data-control="name"
       >
@@ -183,6 +190,7 @@ import { PicoButton } from "../../input/buttons";
 import { directionOf } from "../../input/direction";
 import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
+import { leaveBehind } from "../../motion/ghost";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
 import {
@@ -245,7 +253,7 @@ const notch = ref(null);
 // what is free besides the other controls, see layout.js
 const space = reactive({ picture: null, top: 0 });
 const masks = reactive(new Array(8).fill(0));
-const sticks = reactive(Array.from({ length: 8 }, () => ({ x: 0, y: 0 })));
+const sticks = reactive(Array.from({ length: 8 }, () => ({ x: 0, y: 0, held: false })));
 const held = ref("");
 
 const actionButtons = computed(() => {
@@ -276,6 +284,8 @@ const styleOf = (name) => {
     height: `${height}px`,
     // whole pixels, or the pixel art on it gets blurry
     transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
+    // its middle where it is, so that `scale` does not move it
+    transformOrigin: `${x}px ${y}px`,
   };
 };
 
@@ -321,6 +331,7 @@ const buttonStyle = (name) => {
     width: `${size}px`,
     height: `${size}px`,
     transform: `translate3d(${Math.round(x - size / 2)}px, ${Math.round(y - size / 2)}px, 0)`,
+    transformOrigin: `${x}px ${y}px`,
   };
 };
 
@@ -348,6 +359,7 @@ const windStyle = (name) => {
     // round where the edge of a gamepad would be
     borderRadius: (name === "fast" ? [10, height * 0.62, 14, 8] : [height * 0.62, 10, 8, 14]).map((r) => `${r}px`).join(" "),
     transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
+    transformOrigin: `${x}px ${y}px`,
   };
 };
 const keyArt = computed(() => {
@@ -456,7 +468,7 @@ function onUp(e) {
     return;
   }
   fingers.delete(e.pointerId);
-  if (finger.role === "dpad") sticks[finger.player].x = sticks[finger.player].y = 0;
+  if (finger.role === "dpad") Object.assign(sticks[finger.player], { x: 0, y: 0, held: false });
   if (finger.role === held.value) held.value = "";
   if (finger.role === "wind") letGo(finger.name);
   send();
@@ -475,6 +487,7 @@ function update(finger, point) {
 function directionBits(finger, point) {
   const { center, place: dpad } = finger;
   const stick = sticks[finger.player];
+  stick.held = true;
   let dx = point.x - center.x;
   let dy = point.y - center.y;
 
@@ -521,10 +534,12 @@ function releaseAll() {
   fingers.clear();
   for (const name of Object.keys(wound)) wind(name, false);
   held.value = "";
-  for (const stick of sticks) stick.x = stick.y = 0;
+  for (const stick of sticks) Object.assign(stick, { x: 0, y: 0, held: false });
   send();
 }
 watch(players, releaseAll);
+// from one look to another, the old one fades over the new one
+watch([skin, () => own.value.useJoystick], () => leaveBehind(area.value, "looks-out"));
 
 const measure = () => {
   size.width = area.value.clientWidth;
@@ -567,5 +582,54 @@ defineExpose({ places, size });
   top: 0;
   will-change: transform;
   pointer-events: none;
+  /* how it looks after letting go. pressing is at once, the game gets its bits either way */
+  transition: scale var(--press), translate var(--press), background-color var(--fade), border-color var(--fade);
+}
+.control.is-down {
+  scale: 0.92;
+  transition: none;
+}
+.pill {
+  transition: scale var(--press), translate var(--press), background-color var(--fade);
+}
+.is-thumbed .pill {
+  scale: 0.85;
+  transition: none;
+}
+.knob {
+  transition: transform var(--press);
+}
+.is-thumbed .knob {
+  transition: none;
+}
+.control path {
+  transition: fill var(--fade), opacity var(--fade);
+}
+.control path.arm {
+  opacity: 0;
+}
+.control path.is-held {
+  opacity: 1;
+  transition: none;
+}
+/* the pixel look stays on whole pixels: it goes down instead of getting smaller */
+.control.is-flat,
+.is-flat .pill {
+  transition: translate 0.12s steps(2);
+}
+.control.is-flat.is-down,
+.is-flat.is-thumbed .pill {
+  scale: none;
+  translate: 0 2px;
+}
+.is-flat .knob {
+  transition-timing-function: steps(3);
+  transition-duration: 0.09s;
+}
+.is-flat.is-thumbed .knob {
+  transition: none;
+}
+.is-flat path {
+  transition: none;
 }
 </style>

@@ -8,13 +8,15 @@
       <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
         <canvas ref="canvas" width="128" height="128" class="absolute inset-0 w-full h-full pixelated" data-testid="guest-picture"></canvas>
         <CrtScreen v-if="settings.shader !== 'off'" :key="settings.shader" :look="settings.shader" :source="canvas" :on-draw="onDraw" />
-        <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico text-pico" data-testid="guest-paused">
-          Paused
-        </p>
+        <Transition name="fade">
+          <p v-if="info.isPaused" class="absolute inset-0 bg-black/60 flex items-center justify-center font-pico text-pico" data-testid="guest-paused">
+            Paused
+          </p>
+        </Transition>
       </div>
       <div
         v-if="!settings.hideControls"
-        class="transition-opacity duration-300"
+        class="[transition:opacity_var(--fade)]"
         :class="[controlsClass, { 'opacity-0': !isPortrait && hasButtons }]"
       >
         <TouchControls :is-portrait="isPortrait" :moved="moved" @menu="askToLeave" />

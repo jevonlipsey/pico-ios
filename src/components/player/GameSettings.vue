@@ -3,15 +3,17 @@
     The settings over a paused game. They leave free what is being changed: the
     touch controls, or for the screen settings the picture.
   -->
+  <!-- another place is another panel, so it leaves to one edge and comes from the other -->
   <div
-    class="absolute z-50 overflow-y-auto overscroll-contain no-scrollbar touch-pan-y glass-panel !bg-neutral-900/95"
-    :class="placeClass"
+    ref="panel"
+    :key="from"
+    class="panel-in absolute z-50 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar touch-pan-y glass-panel !bg-neutral-900/95 !backdrop-blur-none"
+    :class="[placeClass, from]"
     :style="placeStyle"
     data-testid="game-settings"
   >
-    <div class="max-w-md mx-auto px-4 py-3">
+    <div ref="content" :key="page" class="max-w-md mx-auto px-4 py-3" :class="turn">
       <SettingsPage
-        :key="page"
         :page="page"
         :game="game"
         :tap-button="tapButton"
@@ -26,7 +28,8 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { leaveBehind, takeOver } from "../../motion/ghost";
 import SettingsPage from "../ui/SettingsPage.vue";
 
 const props = defineProps({
@@ -41,6 +44,37 @@ const props = defineProps({
 defineEmits(["open", "back", "load", "move-controls", "tap-button"]);
 
 const showsPicture = computed(() => props.page === "screen");
+
+// the edge it is attached to, the middle of a wide screen has none
+const from = computed(() => {
+  if (props.isTall) return showsPicture.value ? "from-bottom" : "from-top";
+  return showsPicture.value ? "from-right" : "from-middle";
+});
+
+const panel = ref(null);
+const content = ref(null);
+// deeper pages come from the right, going back from the left
+const turn = ref("");
+const DEPTH = { main: 0, input: 2, saves: 2 };
+
+onMounted(() => takeOver(panel.value, "panel-out"));
+onBeforeUnmount(() => leaveBehind(panel.value, `panel-out ${from.value}`));
+// before the next page is drawn: what is there now leaves
+watch(
+  () => props.page,
+  (now, before) => {
+    turn.value = (DEPTH[now] ?? 1) > (DEPTH[before] ?? 1) ? "page-deeper" : "page-back";
+    // the classes still say where it was
+    const edge = [...panel.value.classList].find((name) => name.startsWith("from-"));
+    if ((now === "screen") !== (before === "screen")) return leaveBehind(panel.value, `panel-out ${edge}`);
+    const ghost = leaveBehind(content.value, "content-out");
+    if (!ghost) return;
+    ghost.style.top = `${content.value.offsetTop}px`;
+    ghost.style.left = `${content.value.offsetLeft}px`;
+    ghost.style.width = `${content.value.offsetWidth}px`;
+    ghost.style.setProperty("--dx", turn.value === "page-deeper" ? "-40px" : "40px");
+  },
+);
 
 const placeClass = computed(() => {
   if (props.isTall) {

@@ -2,12 +2,12 @@
   <!-- the paused game shows the chosen moment. confirm on the slider plays from there -->
   <div
     ref="root"
-    class="absolute inset-x-0 z-40 flex justify-center p-3 touch-none"
+    class="sheet-in absolute inset-x-0 z-40 flex justify-center p-3 touch-none"
     :class="isBelow ? 'top-full' : 'bottom-0'"
     data-testid="rewind"
   >
-    <div class="w-full max-w-sm rounded-2xl glass-panel p-3 grid gap-1">
-      <p class="text-center text-sm text-white/70">{{ label }}</p>
+    <div class="w-full max-w-sm rounded-2xl glass-panel !bg-neutral-900/95 !backdrop-blur-none p-3 grid gap-1">
+      <p class="text-center text-sm text-white/70 tabular-nums">{{ label }}</p>
       <input
         type="range"
         data-nav
@@ -32,9 +32,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useNavigation } from "../../composables/useNavigation";
 import { PRESS } from "../../engine/useRewind";
+import { leaveBehind } from "../../motion/ghost";
+import { haptics } from "../../utils/haptics";
 
 const props = defineProps({
   // see useRewind. the slider is in ms, from the first moment to where the game was
@@ -46,6 +48,11 @@ const emit = defineEmits(["go", "move", "done", "cancel"]);
 
 const root = ref(null);
 useNavigation(root, { onBack: () => emit("cancel") });
+
+onBeforeUnmount(() => leaveBehind(root.value, "sheet-out"));
+
+// a light tick for every second that goes past
+watch(() => Math.floor(props.position.seconds), () => haptics.impact());
 
 const label = computed(() => (props.position.seconds >= 0.05 ? `${props.position.seconds.toFixed(1)} seconds back` : "Now"));
 const step = ({ detail }) => emit("move", detail * PRESS);
