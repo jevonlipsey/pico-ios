@@ -29,6 +29,7 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
     // reading a file in iCloud Drive waits until it is downloaded
     private let queue = DispatchQueue(label: "com.jevon.pocket8.folder", qos: .utility, attributes: .concurrent)
     private var pickCall: CAPPluginCall?
+    private var hasDrawnWidget = false
 
     // MARK: - Clipboard
 
@@ -100,9 +101,10 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
             return SharedGame(title: title, url: url, cart: item["cart"] as? String, changed: changed)
         }
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        if SharedGames.write(games, carts: documents.appendingPathComponent("Carts"), to: folder) {
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        let isNew = SharedGames.write(games, carts: documents.appendingPathComponent("Carts"), to: folder)
+        // once per launch in any case: an update may have changed how it looks
+        if isNew || !hasDrawnWidget { WidgetCenter.shared.reloadAllTimelines() }
+        hasDrawnWidget = true
     }
 
     // MARK: - Choosing the folder
