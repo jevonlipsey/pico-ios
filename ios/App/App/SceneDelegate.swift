@@ -9,6 +9,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // the app was started by a link or file. the web view is not there yet,
         // and asks for it with App.getLaunchUrl()
         open(connectionOptions.urlContexts)
+        connectionOptions.userActivities.forEach(open)
         if let item = connectionOptions.shortcutItem { open(item) }
     }
 
@@ -23,6 +24,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         open(URLContexts)
+    }
+
+    /// Web addresses arrive this way when another app sends them to a running
+    /// Pocket8. LiveContainer does, for pages shared from Safari.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        open(userActivity)
     }
 
     /// The web view starts the automatic save when the app is left, and needs a
@@ -42,6 +49,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// A game from the menu of the app's icon, see Pocket8Plugin.setShortcuts.
     private func open(_ item: UIApplicationShortcutItem) {
         guard let url = URL(string: item.type) else { return }
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
+    }
+
+    private func open(_ activity: NSUserActivity) {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL else { return }
         _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: url)
     }
 

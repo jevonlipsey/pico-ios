@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// What the web view cannot do itself: read the exact bytes of a copied
-/// picture, set the menu of the app's icon, and use a folder outside the app to sync with other devices.
+/// picture, notice a copied link, set the menu of the app's icon, and use a folder outside the app to sync with other devices.
 /// The JavaScript side is in src/services/picker.js and src/sync/folder.js.
 @objc(Pocket8Plugin)
 public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
@@ -12,6 +12,8 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "Pocket8"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "clipboardImage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copiedLink", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "environment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setShortcuts", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folder", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickFolder", returnType: CAPPluginReturnPromise),
@@ -41,6 +43,25 @@ public class Pocket8Plugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve(["data": data.base64EncodedString()])
         }
+    }
+
+    /// Whether a web address was copied, without reading it: that would make iOS
+    /// ask. `change` is another number whenever something else was copied.
+    @objc func copiedLink(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let pasteboard = UIPasteboard.general
+            let change = pasteboard.changeCount
+            pasteboard.detectPatterns(for: [.probableWebURL]) { result in
+                let patterns = (try? result.get()) ?? []
+                call.resolve(["probable": patterns.contains(.probableWebURL), "change": change])
+            }
+        }
+    }
+
+    /// Inside LiveContainer iOS does not know our pocket8:// links, so the app
+    /// explains other ways there.
+    @objc func environment(_ call: CAPPluginCall) {
+        call.resolve(["liveContainer": getenv("LC_HOME_PATH") != nil])
     }
 
     // MARK: - Home screen
