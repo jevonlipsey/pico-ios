@@ -16,8 +16,9 @@ test("pulling down looks for new games", async ({ page }) => {
     await storage.writeBytes("Carts/new one.p8.png", await storage.readBytes("Carts/g1.p8.png"));
   });
 
-  // the finger would land on the dialog while it fades
+  // the finger would land on what still fades out
   await expect(page.getByRole("button", { name: /From files/ })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 
   // a real finger, not made up events
   const cdp = await page.context().newCDPSession(page);

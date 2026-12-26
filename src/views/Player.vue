@@ -576,6 +576,8 @@ async function undoLoad() {
   try {
     await game.undoLoad();
     haptics.success();
+    // in place of the message that offered it
+    showToast("Load undone");
     closeMenu();
   } catch (e) {
     console.error("[player] undoing failed", e);
