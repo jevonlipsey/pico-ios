@@ -37,6 +37,8 @@ const props = defineProps({
   gameId: { type: String, required: true },
   speed: { type: Number, required: true },
   hasOthers: Boolean,
+  // the game came from the BBS or a web page
+  hasPage: Boolean,
   canSave: Boolean,
   // playing with other devices: empty if that is not possible
   together: { type: String, default: "" },
@@ -46,7 +48,7 @@ const props = defineProps({
   startAt: { type: String, default: "" },
 });
 const emit = defineEmits([
-  "resume", "save", "load", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "tap-button",
+  "resume", "save", "load", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
 ]);
 
 const page = ref("main");
@@ -69,6 +71,7 @@ const items = computed(() => {
       { label: "Paste text", run: () => emit("paste") },
       { label: "Share GIF", run: () => emit("gif") },
       { label: "Share screenshot", run: () => emit("screenshot") },
+      props.hasPage && { label: "Open its page", run: () => emit("page") },
       back,
     ].filter(Boolean);
   }

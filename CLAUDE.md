@@ -36,10 +36,10 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | `src/saves/` | Save states, their file format, and the copy of `cartdata` |
 | `src/sync/` | Sync through a folder. `Sync.js` is the algorithm, `folder.js` the native side |
 | `src/nearby/` | Playing together: `HostRoom`, `GuestSeat`, their messages, and `transport.js` (native on iOS, `tabs.js` in the browser) |
-| `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places) |
+| `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places), `TapMouse.js` (taps as mouse clicks) |
 | `src/services/` | Storage, BBS, games from the web (`web.js`), deep links, pickers, share, backup |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
-| `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
+| `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. `Shortcuts.swift` has the actions for Shortcuts and Siri, `ShortcutLinks.swift` what they open. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
 | `scripts/`, `docs/` | AltStore PAL source, how to release, how frontends start games |
 
 ## How it works
@@ -50,6 +50,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - `frame.js` calls a `host` object for everything that leaves the engine (requests, saves, pictures, messages). Keep knowledge of engine internals in `frame.js`.
 - Changes to `pico8.js` are marked `[pocket8]`. Replacing the engine means porting those, and it breaks every save state. Do not reformat the file, and `grep` it instead of reading it (135k lines).
 - `library/starters.js` has the free games offered while a library is small. Only add carts whose BBS page says CC BY-NC-SA, name the author, and pin the revision.
+- `inspect.js` works out which mouse button a cart wants from the functions it really uses. A tap sends it, two fingers send the other, and the player's choice is in `pico_tap_buttons`.
 - The test cart (`cart/testCart.js`) is not in the library and is never saved. Its id `pocket8_test` is no file name on purpose.
 
 ### Input
@@ -59,6 +60,9 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - Button bits: left 1, right 2, up 4, down 8, O 16, X 32, pause 64.
 - Polling only runs while a gamepad is connected or a key is held.
 - Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
+
+### Settings
+`components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set.
 
 ### Files
 All in `Documents`, visible in the Files app. Go through `services/storage.js`.
@@ -85,6 +89,8 @@ Players are 0 to 7 in the code. `settings.touchPlayers`, `keyboardPlayer` and `g
 `pocket8://play?id=<bbs id>`, `pocket8://play?cart=<library id>` (with `&continue=1` from its autosave, used by the menu of the app's icon), `pocket8://play?url=<https address>`, and cart files from other apps, which the native side copies to a temporary folder first. Anyone can make such links, so `deepLinks.js` checks everything in them, and `webAddress.js` refuses addresses of this device or its network. Sites other than itch.io and the BBS are asked about first.
 
 Pasted and dropped addresses work too. `web.js` reads the cart data from the script of a web export (never running it), from an itch.io page via its frame, from a BBS thread (a `tid` or numeric `pid` is not a cart id), or takes a cart file. The library keeps the page as `source` in `library.json`, so a link is only downloaded once. The first cart of an export starts, whatever its code suggests. `npm run dev` fetches other sites through `/__web` (`vite.config.js`).
+
+**LiveContainer** runs apps without installing them, so iOS does not know `pocket8://` there and Safari cannot open it. `services/liveContainer.js` opens the BBS in LiveContainer's own viewer instead, which can. A page shared with Pocket8 arrives as a user activity while the app runs, as a normal link when it starts. `services/copiedLink.js` notices a copied address without reading it, which would show the system's question.
 
 ## Cautions
 

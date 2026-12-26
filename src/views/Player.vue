@@ -87,6 +87,7 @@
       :game-id="cart"
       :speed="speed"
       :has-others="!isTest && store.all.length > 1"
+      :has-page="!!page"
       :can-save="!isTest"
       :together="!hosting.isAvailable ? '' : !hosting.room.value ? 'off' : hosting.guests.value ? `${hosting.guests.value} joined` : 'on'"
       @resume="closeMenu"
@@ -99,6 +100,7 @@
       @gif="shareGif"
       @screenshot="shareScreenshot"
       @together="togglePlayingTogether"
+      @page="openPage"
       @switch="switchGame"
       @settings="openSettings"
       @tap-button="setTapButton"
@@ -137,6 +139,7 @@ import { inputManager } from "../input/InputManager";
 import { TapMouse } from "../input/TapMouse";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
+import { pageOf } from "../services/deepLinks";
 import { picker } from "../services/picker";
 import { share } from "../services/share";
 import { useLibraryStore } from "../stores/library";
@@ -166,6 +169,10 @@ const isEditing = ref(false);
 const settingsPage = ref("");
 const menuStart = ref("");
 const isTest = computed(() => props.cart === TEST_CART);
+const page = computed(() => {
+  const game = library.find(props.cart);
+  return game ? pageOf(game) : null;
+});
 const cover = computed(() => library.coverOf(props.cart));
 
 const game = useGame(stage, {
@@ -388,6 +395,9 @@ async function shareScreenshot() {
     .dataUrl(`${stemOf(props.cart)}.png`, game.session.value.screenshot(8))
     .catch(() => showToast("The picture could not be shared"));
 }
+
+// the game stays paused, and is saved like whenever the app is left
+const openPage = () => window.open(page.value, "_system");
 
 // ---------------------------------------------------------------- settings
 

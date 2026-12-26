@@ -61,6 +61,21 @@ test("a link to an itch page plays its game, and only downloads it once", async 
   expect(await page.evaluate(() => window.opened)).toBe(ITCH);
 });
 
+test("the page of a game can be opened while playing it", async ({ page }) => {
+  await open(page, linkFor(ITCH));
+  await expect(page.getByTestId("loading")).toBeHidden();
+  await expect(page.locator("iframe")).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pause-menu")).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.evaluate(() => (window.open = (url) => (window.opened = url)));
+  await page.getByRole("button", { name: "Open its page" }).click();
+  expect(await page.evaluate(() => window.opened)).toBe(ITCH);
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+});
+
 test("a link to an unknown site asks first", async ({ page }) => {
   open(page, linkFor("https://example.com/game"));
   const question = page.getByRole("dialog", { name: "Get a game from example.com?" });

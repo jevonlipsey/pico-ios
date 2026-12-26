@@ -42,6 +42,8 @@ export class EngineSession {
     this.p8 = this.window.P8;
     if (!this.p8) return this.fail("The engine could not be loaded.");
     setup?.(this);
+    // in the corner it would move the view of games that scroll at the edges
+    if (this.launch.mouse) this.setMouse(64, 64, 0);
 
     const running = new Promise((resolve, reject) => {
       this.settle = { resolve, reject };
