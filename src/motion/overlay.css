@@ -135,12 +135,15 @@
 .ghost.panel-out {
   animation: slide-to var(--out) both;
 }
+/* sideways only, or they would take over the --dy of the panel */
 .page-deeper {
   --dx: 40px;
+  --dy: 0px;
   animation: slide-from var(--move) 0.06s backwards;
 }
 .page-back {
   --dx: -40px;
+  --dy: 0px;
   animation: slide-from var(--move) 0.06s backwards;
 }
 .ghost.content-out {
