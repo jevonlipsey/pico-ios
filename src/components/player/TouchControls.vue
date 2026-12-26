@@ -19,16 +19,49 @@
       <template v-for="pad in pads" :key="pad.player">
         <!-- directions -->
         <div class="control" :style="styleOf(pad.dpad)" :data-control="pad.dpad">
+          <!-- the pixel look is drawn in whole pixels, see pixelArt.js -->
+          <template v-if="skin === 'pixel'">
+            <template v-if="own.useJoystick">
+              <svg class="absolute left-0 top-0" :width="art[pad.dpad].size" :height="art[pad.dpad].size" shape-rendering="crispEdges">
+                <path v-for="(path, i) in art[pad.dpad].base" :key="i" :d="path" :fill="STICK_RINGS[i]" />
+              </svg>
+              <svg
+                class="absolute"
+                :width="art[pad.dpad].knob.size"
+                :height="art[pad.dpad].knob.size"
+                :style="{
+                  left: `${art[pad.dpad].offset}px`,
+                  top: `${art[pad.dpad].offset}px`,
+                  transform: `translate3d(${Math.round(sticks[pad.player].x)}px, ${Math.round(sticks[pad.player].y)}px, 0)`,
+                }"
+                shape-rendering="crispEdges"
+              >
+                <path :d="art[pad.dpad].knob.rim" fill="#000" />
+                <path :d="art[pad.dpad].knob.face" :fill="masks[pad.player] & DIRECTIONS ? '#fff1e8' : '#83769c'" />
+                <path :d="art[pad.dpad].knob.glint" fill="#c2c3c7" />
+              </svg>
+            </template>
+            <svg v-else :width="art[pad.dpad].size" :height="art[pad.dpad].size" shape-rendering="crispEdges">
+              <path :d="art[pad.dpad].rim" fill="#000" />
+              <path :d="art[pad.dpad].middle" fill="#83769c" />
+              <template v-for="arm in ARMS" :key="arm.bit">
+                <path :d="art[pad.dpad].arms[arm.name].face" :fill="masks[pad.player] & arm.bit ? '#fff1e8' : '#83769c'" />
+                <path :d="art[pad.dpad].arms[arm.name].arrow" :fill="masks[pad.player] & arm.bit ? '#7e2553' : '#1d2b53'" />
+              </template>
+            </svg>
+          </template>
           <div
-            v-if="own.useJoystick"
-            class="relative w-full h-full rounded-full border-2 border-white/10 bg-white/5"
+            v-else-if="own.useJoystick"
+            class="relative w-full h-full rounded-full"
+            :class="face('border-2 border-white/10 bg-white/5')"
           >
             <div
-              class="absolute w-1/3 h-1/3 top-1/3 left-1/3 rounded-full bg-white/20 shadow-lg border border-white/10"
+              class="absolute w-1/3 h-1/3 top-1/3 left-1/3 rounded-full"
+              :class="face('bg-white/20 shadow-lg border border-white/10', masks[pad.player] & DIRECTIONS)"
               :style="{ transform: `translate3d(${sticks[pad.player].x}px, ${sticks[pad.player].y}px, 0)` }"
             ></div>
           </div>
-          <svg v-else viewBox="0 0 110 110" class="w-full h-full drop-shadow-2xl">
+          <svg v-else-if="skin === 'classic'" viewBox="0 0 110 110" class="w-full h-full drop-shadow-2xl">
             <g
               transform="translate(5,5)"
               fill="rgba(255,255,255,0.12)"
@@ -44,6 +77,16 @@
               <rect x="36" y="36" width="28" height="28" stroke="none" />
             </g>
           </svg>
+          <!-- glass and outline: one shape, and the arm that is held on it -->
+          <svg v-else viewBox="0 0 110 110" class="w-full h-full">
+            <g transform="translate(5,5)" :class="skin === 'glass' ? 'touch-glass-cross' : 'touch-line-cross'">
+              <path v-if="skin === 'outline'" :d="CROSS" class="under" />
+              <path :d="CROSS" />
+              <template v-for="arm in ARMS" :key="arm.bit">
+                <path v-if="masks[pad.player] & arm.bit" :d="arm.path" class="is-pressed" />
+              </template>
+            </g>
+          </svg>
           <span v-if="pads.length > 1" class="absolute top-0 left-0 text-[10px] font-bold text-white/50">P{{ pad.player + 1 }}</span>
         </div>
 
@@ -51,13 +94,24 @@
         <div
           v-for="button in pad.buttons"
           :key="button.name"
-          class="control rounded-full shadow-lg border text-white"
-          :class="[button.color, { '!bg-white/40': masks[pad.player] & button.bit }]"
+          class="control rounded-full border"
+          :class="buttonClass(button, masks[pad.player] & button.bit)"
           :style="buttonStyle(button.name)"
           :data-control="button.name"
           :data-button="button.label"
         >
           <!-- one more pixel on every side for the border -->
+          <svg
+            v-if="skin === 'pixel'"
+            class="absolute -left-px -top-px"
+            :width="art[button.name].size"
+            :height="art[button.name].size"
+            shape-rendering="crispEdges"
+          >
+            <path :d="art[button.name].rim" fill="#000" />
+            <path :d="art[button.name].face" :fill="masks[pad.player] & button.bit ? '#fff1e8' : PIXEL_COLORS[button.label].face" />
+            <path v-if="!(masks[pad.player] & button.bit)" :d="art[button.name].glint" :fill="PIXEL_COLORS[button.label].glint" />
+          </svg>
           <svg class="absolute -left-px -top-px w-[calc(100%+2px)] h-[calc(100%+2px)]" :viewBox="glyphBox(button.name)" fill="currentColor" shape-rendering="crispEdges">
             <path :d="GLYPHS[button.label]" />
           </svg>
@@ -72,9 +126,15 @@
         :style="styleOf(pill.name)"
         :data-control="pill.name"
       >
+        <!-- not tilted, which would blur its pixels -->
+        <svg v-if="skin === 'pixel'" :width="PIXEL_PILL.width" :height="PIXEL_PILL.height" shape-rendering="crispEdges">
+          <path :d="PIXEL_PILL.rim" fill="#000" />
+          <path :d="PIXEL_PILL.face" :fill="held === pill.name ? '#fff1e8' : '#83769c'" />
+        </svg>
         <div
-          class="w-12 h-4 rounded-full border border-white/10 shadow-sm -rotate-12"
-          :class="held === pill.name ? 'bg-white/50' : 'bg-white/20'"
+          v-else
+          class="w-12 h-4 rounded-full -rotate-12"
+          :class="face(['border border-white/10 shadow-sm', held === pill.name ? 'bg-white/50' : 'bg-white/20'], held === pill.name)"
         ></div>
         <span class="font-pico font-pico-center text-pico-sm text-white/50">{{ pill.label }}</span>
       </div>
@@ -91,6 +151,7 @@ import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
+import { PIXEL_PILL, pixelButton, pixelDpad, pixelStick } from "./pixelArt";
 
 const props = defineProps({
   isPortrait: Boolean,
@@ -105,12 +166,20 @@ const props = defineProps({
 const emit = defineEmits(["menu", "game-touch"]);
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
+const DIRECTIONS = LEFT | RIGHT | UP | DOWN;
 const ARMS = [
-  { bit: UP, path: "M36 36 V12 A4 4 0 0 1 64 12 V36" },
-  { bit: DOWN, path: "M36 64 V88 A4 4 0 0 0 64 88 V64" },
-  { bit: LEFT, path: "M36 36 H12 A4 4 0 0 0 12 64 H36" },
-  { bit: RIGHT, path: "M64 36 H88 A4 4 0 0 1 88 64 H64" },
+  { bit: UP, name: "up", path: "M36 36 V12 A4 4 0 0 1 64 12 V36" },
+  { bit: DOWN, name: "down", path: "M36 64 V88 A4 4 0 0 0 64 88 V64" },
+  { bit: LEFT, name: "left", path: "M36 36 H12 A4 4 0 0 0 12 64 H36" },
+  { bit: RIGHT, name: "right", path: "M64 36 H88 A4 4 0 0 1 88 64 H64" },
 ];
+// all four arms as one outline
+const CROSS =
+  "M36 36 V12 A14 14 0 0 1 64 12 V36 H88 A14 14 0 0 1 88 64 H64 V88 A14 14 0 0 1 36 88 V64 H12 A14 14 0 0 1 12 36 Z";
+// pixel look: rings of the joystick from the outside in, and O and X
+const STICK_RINGS = ["#000", "#83769c", "#000", "#1d2b53"];
+const PIXEL_COLORS = { o: { face: "#ff004d", glint: "#ff77a8" }, x: { face: "#29adff", glint: "#c2c3c7" } };
+const SKIN_CLASSES = { glass: "touch-glass", outline: "touch-line" };
 const PILLS = [
   { name: "menu", label: "SELECT" },
   { name: "start", label: "START" },
@@ -118,6 +187,10 @@ const PILLS = [
 
 const settings = useSettingsStore();
 const own = computed(() => settings.forGame(props.game));
+// how the buttons look. the classic classes are in the template
+const skin = computed(() => own.value.buttonSkin);
+const face = (classic, isPressed) =>
+  skin.value === "classic" ? classic : [SKIN_CLASSES[skin.value], { "is-pressed": isPressed }];
 const area = ref(null);
 const size = reactive({ width: 0, height: 0 });
 const masks = reactive(new Array(8).fill(0));
@@ -174,6 +247,25 @@ const buttonSize = (name) => {
   const margin = Math.round((wanted - pixel * GLYPH_SIZE) / 2);
   return { pixel, margin, size: pixel * GLYPH_SIZE + margin * 2 };
 };
+const buttonClass = ({ label, color }, isPressed) => {
+  if (skin.value === "classic") return ["shadow-lg text-white", color, { "!bg-white/40": isPressed }];
+  // the letter takes the colour of the face it was on
+  if (skin.value === "pixel") {
+    const text = isPressed ? (label === "o" ? "text-[#ff004d]" : "text-[#29adff]") : "text-[#fff1e8]";
+    return ["border-transparent", text];
+  }
+  return face("", isPressed);
+};
+/** Paths of the pixel look. Only made anew when a control moves or changes size. */
+const art = computed(() => {
+  const made = {};
+  if (skin.value !== "pixel" || !places.value) return made;
+  for (const { dpad, buttons } of pads.value) {
+    made[dpad] = (settings.useJoystick ? pixelStick : pixelDpad)(places.value[dpad].width);
+    for (const { name } of buttons) made[name] = pixelButton(buttonSize(name).size, buttonSize(name).pixel);
+  }
+  return made;
+});
 const glyphBox = (name) => {
   const { pixel, margin, size } = buttonSize(name);
   return `${-margin / pixel} ${-margin / pixel} ${size / pixel} ${size / pixel}`;

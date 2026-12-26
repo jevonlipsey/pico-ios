@@ -17,7 +17,9 @@ enum SharedGames {
 
     /// nil without the App Group, which sideloading can lose.
     static var folder: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.jevon.pocket8")
+        // in Library, which Xcode's tools can read
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.jevon.pocket8")?
+            .appendingPathComponent("Library/Widget")
     }
 
     static func cover(_ index: Int, in folder: URL) -> URL {
@@ -34,6 +36,7 @@ enum SharedGames {
     static func write(_ games: [SharedGame], carts: URL, to folder: URL) -> Bool {
         if games == read(from: folder) { return false }
         let files = FileManager.default
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
         for index in 0..<count {
             try? files.removeItem(at: cover(index, in: folder))
             if index < games.count, let cart = games[index].cart {

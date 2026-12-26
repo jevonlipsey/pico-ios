@@ -42,6 +42,61 @@
   .glass-panel {
     @apply bg-neutral-900/80 border border-white/10 shadow-2xl backdrop-blur-xl;
   }
+  /*
+   * Looks of the touch controls besides the classic one, see TouchControls.vue.
+   * Nothing that blurs, they lie on the running game. The letters have to stay
+   * the only nearly white thing on a button.
+   */
+  .touch-glass {
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.17));
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.45),
+      0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .touch-glass.is-pressed {
+    border-color: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.5);
+  }
+  /* the dark ring keeps thin lines visible on a bright picture */
+  .touch-line {
+    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.35),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  }
+  .touch-line.is-pressed {
+    border-color: rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .touch-glass-cross path,
+  .touch-line-cross path {
+    vector-effect: non-scaling-stroke;
+  }
+  .touch-glass-cross path {
+    fill: rgba(255, 255, 255, 0.17);
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 1px;
+  }
+  .touch-line-cross path {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.4);
+    stroke-width: 1px;
+  }
+  .touch-line-cross path.under {
+    stroke: rgba(0, 0, 0, 0.35);
+    stroke-width: 3px;
+  }
+  .touch-glass-cross path.is-pressed {
+    fill: rgba(255, 255, 255, 0.45);
+    stroke: none;
+  }
+  .touch-line-cross path.is-pressed {
+    fill: rgba(255, 255, 255, 0.22);
+    stroke: rgba(255, 255, 255, 0.75);
+  }
   .dialog-button,
   .dialog-button-primary,
   .dialog-button-danger {

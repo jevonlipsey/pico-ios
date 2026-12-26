@@ -40,6 +40,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | `src/services/` | Storage, BBS, games from the web (`web.js`), deep links, pickers, share, backup |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
 | `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. `Shortcuts.swift` has the actions for Shortcuts and Siri, `ShortcutLinks.swift` what they open. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
+| `ios/App/Pocket8Widget/` | The Home Screen widget with the last games. `SharedGames.swift` is in both targets, the app writes and the widget reads |
 | `scripts/`, `docs/` | AltStore PAL source, how to release, how frontends start games |
 
 ## How it works
@@ -63,6 +64,8 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.
+
+The looks of the touch buttons (`buttonSkin`): Classic is in the classes of `TouchControls.vue`, Glass and Outline in `style.css`, Pixel in `components/player/pixelArt.js`. The letter must stay the only near-white thing on O and X, the centering tests rely on it.
 
 ### Files
 All in `Documents`, visible in the Files app. Go through `services/storage.js`.
