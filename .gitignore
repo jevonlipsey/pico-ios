@@ -32,3 +32,4 @@ ios/DerivedData/
 # Agent / IDrive Specifics
 .vscode/
 .agent/
+.claude/worktrees/
