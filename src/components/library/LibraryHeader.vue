@@ -31,8 +31,8 @@
     </div>
 
     <div class="flex gap-3">
-      <label class="relative flex-1 min-w-0">
-        <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" viewBox="0 0 20 20" fill="currentColor">
+      <label class="group relative flex-1 min-w-0">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40 transition group-focus-within:text-purple-400 group-focus-within:scale-110" viewBox="0 0 20 20" fill="currentColor">
           <path
             fill-rule="evenodd"
             clip-rule="evenodd"
@@ -51,7 +51,7 @@
           spellcheck="false"
           aria-label="Search"
           placeholder="Search cartridges..."
-          class="block w-full pl-10 pr-3 py-2.5 border border-white/10 rounded-xl bg-white/5 text-base text-white placeholder-white/30 focus:outline-none focus:border-purple-500/50 appearance-none"
+          class="block w-full pl-10 pr-3 py-2.5 border border-white/10 rounded-xl bg-white/5 text-base text-white placeholder-white/30 transition-colors focus:outline-none focus:border-purple-500/70 focus:bg-white/10 appearance-none"
           @click="search.focus()"
           @keydown.enter="search.blur()"
         />
@@ -68,23 +68,28 @@
       </button>
     </div>
 
-    <div v-if="store.folders.length" class="flex gap-2 overflow-x-auto no-scrollbar -mx-2 px-2 py-1 touch-pan-x">
-      <button
-        v-for="name in ['', ...store.folders]"
-        :key="name"
-        data-nav
-        class="shrink-0 px-4 py-2 rounded-full text-sm border border-white/10"
-        :class="store.folder === name ? 'bg-white text-black' : 'bg-white/5 text-white/70'"
-        @click="store.folder = name"
-      >
-        {{ name || "All" }}
-      </button>
+    <div v-if="store.folders.length" class="overflow-x-auto no-scrollbar -mx-2 px-2 py-1 touch-pan-x">
+      <div ref="chips" class="relative flex gap-2 w-max">
+        <!-- white behind the chosen folder, it slides from one to the next -->
+        <span aria-hidden="true" class="chosen absolute inset-0 bg-white pointer-events-none" :style="chosen"></span>
+        <button
+          v-for="name in ['', ...store.folders]"
+          :key="name"
+          data-nav
+          :data-chosen="store.folder === name ? '' : undefined"
+          class="press relative shrink-0 px-4 py-2 rounded-full text-sm border border-white/10"
+          :class="store.folder === name ? 'text-black' : 'bg-white/5 text-white/70'"
+          @click="store.folder = name"
+        >
+          {{ name || "All" }}
+        </button>
+      </div>
     </div>
   </header>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onActivated, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useDialogs } from "../../composables/useDialogs";
 import { openBbs, useImport } from "../../composables/useImport";
@@ -96,6 +101,19 @@ const { choose } = useDialogs();
 const { openImportMenu } = useImport();
 const search = ref(null);
 const count = computed(() => store.games.length);
+
+const chips = ref(null);
+const chosen = ref({ clipPath: "inset(0 100% 0 0)" });
+/** Cuts the white down to the chip that is chosen. */
+function markChosen() {
+  const chip = chips.value?.querySelector("[data-chosen]");
+  if (!chip) return;
+  const right = chips.value.offsetWidth - chip.offsetLeft - chip.offsetWidth;
+  chosen.value = { clipPath: `inset(0 ${right}px 0 ${chip.offsetLeft}px round 999px)` };
+}
+watch([() => store.folder, () => store.folders.join("/")], markChosen, { flush: "post" });
+onMounted(markChosen);
+onActivated(markChosen);
 
 const ORDERS = [
   { label: "Recent", value: "lastPlayed" },
@@ -131,3 +149,9 @@ const actions = [
   },
 ];
 </script>
+
+<style scoped>
+.chosen {
+  transition: clip-path var(--move);
+}
+</style>

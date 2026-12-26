@@ -300,6 +300,8 @@ test("keyboard works on a fresh install and can be changed", async ({ page }) =>
 
 test("moving the touch controls", async ({ page }) => {
   await startGame(page);
+  // the controls come up with the game's screen
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const before = await page.locator('[data-control="dpad"]').boundingBox();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Settings" }).click();
@@ -333,6 +335,7 @@ test("moving the touch controls", async ({ page }) => {
   expect(after.y).toBeGreaterThan(before.y + 20);
   await page.reload();
   await expect(page.locator('[data-control="dpad"]')).toBeVisible();
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   expect((await page.locator('[data-control="dpad"]').boundingBox()).y).toBeCloseTo(after.y, 0);
 });
 
@@ -641,6 +644,8 @@ test("screens scroll inside, and the library stays where it was", async ({ page 
   await add(page, Array.from({ length: 24 }, (_, i) => file(`g${i}.p8`, makeP8(COUNTER))));
   await expect(page.locator("[data-game]")).toHaveCount(24);
   const library = page.getByTestId("library");
+  // the first games come in one after another
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   await library.evaluate((el) => (el.scrollTop = 400));
   const rows = () => page.locator("[data-game]").first().evaluate((el) => el.getBoundingClientRect().top);
   const before = await rows();

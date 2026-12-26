@@ -1,5 +1,5 @@
 <template>
-  <Transition name="fade">
+  <Transition name="offer">
     <div
       v-if="isOffered"
       class="fixed z-30 left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+16px)] glass-panel rounded-full p-1.5 flex items-center gap-1"
@@ -63,3 +63,18 @@ onUnmounted(() => {
   listener.then((l) => l.remove());
 });
 </script>
+
+<style scoped>
+/* comes up from the bottom. translate, because transform centers it */
+.offer-enter-active {
+  transition: translate var(--pop), opacity var(--fade);
+}
+.offer-leave-active {
+  transition: translate var(--out), opacity var(--out);
+}
+.offer-enter-from,
+.offer-leave-to {
+  opacity: 0;
+  translate: 0 1.5rem;
+}
+</style>

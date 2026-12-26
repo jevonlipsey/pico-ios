@@ -305,6 +305,14 @@
   outline: 3px solid #a855f7;
   outline-offset: 3px;
   z-index: 10;
+  /* it closes in on what it is on. quick, so a held direction is never behind */
+  animation: focus-in 0.16s ease-out;
+}
+@keyframes focus-in {
+  from {
+    outline-offset: 9px;
+    outline-color: transparent;
+  }
 }
 :root[data-input="touch"] [data-focused],
 :root[data-input="mouse"] [data-focused] {
