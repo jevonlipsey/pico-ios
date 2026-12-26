@@ -17,7 +17,7 @@ const lastOpened = {};
 </script>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, h, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useDialogs } from "../../composables/useDialogs";
 import { useGameActions } from "../../composables/useGameActions";
@@ -31,8 +31,10 @@ import { openReviewPage } from "../../services/review";
 import { share } from "../../services/share";
 import { maySupport, openSupportPage } from "../../services/support";
 import { useLibraryStore } from "../../stores/library";
-import { BUTTON_SKINS, MIN_OPACITY, SHADERS, useSettingsStore } from "../../stores/settings";
+import { MIN_OPACITY, SHADERS, useSettingsStore } from "../../stores/settings";
 import { useSyncStore } from "../../stores/sync";
+import ButtonPreview from "../player/ButtonPreview.vue";
+import { SKIN_NAMES } from "../player/buttonSkins";
 import KeyboardSettings from "./KeyboardSettings.vue";
 import SavedGames from "./SavedGames.vue";
 import ScreenHeader from "./ScreenHeader.vue";
@@ -158,10 +160,10 @@ const PAGES = {
         toggle("swapButtons", "Swap O and X", "Applies to on-screen buttons and gamepads"),
         slider("buttonOpacity", "Button opacity", MIN_OPACITY),
         {
-          label: "Button look",
-          about: "Style of the on-screen buttons",
-          value: { classic: "Classic", glass: "Glass", pixel: "Pixel", outline: "Outline" }[own.value.buttonSkin],
-          run: () => (own.value.buttonSkin = BUTTON_SKINS[(BUTTON_SKINS.indexOf(own.value.buttonSkin) + 1) % BUTTON_SKINS.length]),
+          label: "Button style",
+          about: "Appearance of the on-screen buttons",
+          value: SKIN_NAMES[own.value.buttonSkin],
+          run: chooseSkin,
         },
         {
           label: "Move controls",
@@ -323,6 +325,19 @@ function load(id, save) {
   if (props.game) emit("load", save);
   else if (id) play(id, { state: save.file });
   else showToast("Add this game to your library first");
+}
+
+async function chooseSkin() {
+  const skin = await choose({
+    title: "Button style",
+    options: Object.entries(SKIN_NAMES).map(([value, label]) => ({
+      label,
+      value,
+      preview: () => h(ButtonPreview, { skin: value }),
+      isChosen: value === own.value.buttonSkin,
+    })),
+  });
+  if (skin) own.value.buttonSkin = skin;
 }
 
 async function rescan() {

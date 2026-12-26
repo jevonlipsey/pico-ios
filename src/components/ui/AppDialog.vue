@@ -26,11 +26,18 @@
           v-for="option in dialog.options"
           :key="option.label"
           data-nav
-          class="flex items-center justify-between gap-3 text-left px-4 py-3 rounded-xl bg-white/5 active:bg-white/20 transition-colors"
-          :class="option.danger ? 'text-red-400' : 'text-white'"
+          :data-nav-start="option.isChosen ? 'always' : undefined"
+          :aria-current="option.isChosen || undefined"
+          class="flex items-center justify-between gap-3 text-left px-4 rounded-xl active:bg-white/20 transition-colors"
+          :class="[
+            option.danger ? 'text-red-400' : 'text-white',
+            option.isChosen ? 'bg-purple-500/30' : 'bg-white/5',
+            option.preview ? 'py-2' : 'py-3',
+          ]"
           @click="dialog.close(option.value)"
         >
           <span class="font-medium">{{ option.label }}</span>
+          <component :is="option.preview" v-if="option.preview" />
           <span v-if="option.hint" class="text-xs text-white/40">{{ option.hint }}</span>
         </button>
         <button data-nav class="dialog-button mt-1.5" @click="cancel">Cancel</button>

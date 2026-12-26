@@ -38,7 +38,8 @@ export const useDialogs = () => ({
 
   /**
    * Resolves to the value of the chosen option, or null.
-   * @param {{title: string, image?: string, options: {label, value, hint?, danger?}[]}} options
+   * @param {{title: string, image?: string, options: {label, value, hint?, danger?, preview?, isChosen?}[]}} options
+   *   a preview is a component
    */
   choose: (options) => open({ kind: "choose", ...options }),
 });

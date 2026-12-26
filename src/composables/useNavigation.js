@@ -11,7 +11,8 @@ import { haptics } from "../utils/haptics";
  * confirm clicks it. No bookkeeping of indexes needed: the next one is found
  * by where things are on screen.
  *
- * - data-nav-start: where to begin
+ * - data-nav-start: where to begin, if it is on screen. "always" also if not,
+ *   like in a dialog that is still sliding in
  * - data-nav-list on a parent: left and right continue on the next line
  *
  * The highlight is in style.css, and hidden while touch is used.
@@ -33,6 +34,9 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
     current?.removeAttribute("data-focused");
     current = el || null;
     if (!el) return;
+    // enter would also press what was clicked last, maybe below a dialog
+    const { activeElement } = document;
+    if (activeElement !== el && activeElement?.matches("button, a")) activeElement.blur();
     el.setAttribute("data-focused", "");
     lastRect = el.getBoundingClientRect();
     if (scroll) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -46,6 +50,7 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
   function first() {
     const items = all();
     return (
+      items.find((el) => el.dataset.navStart === "always") ||
       items.find((el) => el.hasAttribute("data-nav-start") && isOnScreen(el)) ||
       items.find(isOnScreen) ||
       items[0]

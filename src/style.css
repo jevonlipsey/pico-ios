@@ -97,6 +97,73 @@
     fill: rgba(255, 255, 255, 0.22);
     stroke: rgba(255, 255, 255, 0.75);
   }
+  /* solid buttons in the colours of old and new gamepads */
+  .touch-color-shapes {
+    --base: #a9abb3;
+    --knob: #6d7079;
+    --o-face: #24262b;
+    --o-letter: #ff6b6b;
+    --x-face: #24262b;
+    --x-letter: #86aaff;
+  }
+  .touch-color-gems {
+    --base: #3b3e44;
+    --knob: #7d828b;
+    --o-face: #c8201c;
+    --o-letter: #fff;
+    --x-face: #4c9a22;
+    --x-letter: #fff;
+  }
+  .touch-color-16bit {
+    --base: #5a5866;
+    --knob: #b6b2c4;
+    --o-face: #c2262e;
+    --o-letter: #ffd9d6;
+    --x-face: #e5b81c;
+    --x-letter: #4a3600;
+  }
+  .touch-color-cube {
+    --base: #4b3f96;
+    --knob: #b9b9c4;
+    --o-face: #d0243c;
+    --o-letter: #ffdfe2;
+    --x-face: #12a591;
+    --x-letter: #e2fff9;
+  }
+  .touch-color {
+    color: var(--letter);
+    border: 1px solid rgba(0, 0, 0, 0.45);
+    background: var(--face, var(--base));
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 255, 0.22),
+      inset 0 -3px 4px rgba(0, 0, 0, 0.28),
+      0 3px 8px rgba(0, 0, 0, 0.4);
+  }
+  .touch-color.is-o {
+    --face: var(--o-face);
+    --letter: var(--o-letter);
+  }
+  .touch-color.is-x {
+    --face: var(--x-face);
+    --letter: var(--x-letter);
+  }
+  /* the knob of the joystick */
+  .touch-color .touch-color {
+    --face: var(--knob);
+  }
+  .touch-color.is-pressed {
+    background: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)), var(--face, var(--base));
+  }
+  .touch-color-cross path {
+    fill: var(--base);
+    stroke: rgba(0, 0, 0, 0.45);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+  .touch-color-cross path.is-pressed {
+    fill: rgba(255, 255, 255, 0.4);
+    stroke: none;
+  }
   .dialog-button,
   .dialog-button-primary,
   .dialog-button-danger {

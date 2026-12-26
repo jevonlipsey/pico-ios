@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 import { TEST_CART } from "../cart/testCart";
+import { SKIN_NAMES } from "../components/player/buttonSkins";
 import { DEFAULT_KEYMAP, PicoButton } from "../input/buttons";
 
 /** A ref that is kept in localStorage. */
@@ -44,7 +45,7 @@ const between = (min, max) => ({
 });
 
 export const SHADERS = ["off", "soft", "crt"];
-export const BUTTON_SKINS = ["classic", "glass", "pixel", "outline"];
+export const BUTTON_SKINS = Object.keys(SKIN_NAMES);
 /** The lowest that the touch controls can still be found at. */
 export const MIN_OPACITY = 0.5;
 

@@ -10,7 +10,7 @@ struct GamesEntry: TimelineEntry {
         guard let folder = SharedGames.folder else { return GamesEntry(date: Date(), games: nil) }
         let games = SharedGames.read(from: folder).enumerated().compactMap { index, game in
             URL(string: game.url).map {
-                GameCover(title: game.title, url: $0, image: GameCover.label(at: SharedGames.cover(index, in: folder)))
+                GameCover(title: game.title, url: $0, image: GameCover.cartridge(at: SharedGames.cover(index, in: folder)))
             }
         }
         return GamesEntry(date: Date(), games: games)
@@ -49,7 +49,7 @@ struct GamesView: View {
                     // small widgets have one link for all of it
                     GameTile(game: last).widgetURL(last.url)
                 } else {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         ForEach(0..<SharedGames.count, id: \.self) { index in
                             if index < games.count {
                                 Link(destination: games[index].url) { GameTile(game: games[index]) }
@@ -86,7 +86,7 @@ struct Pocket8Widget: Widget {
             GamesView(entry: entry)
         }
         .configurationDisplayName("Continue playing")
-        .description("The games you played last, one tap to go on.")
+        .description("Your recently played games.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

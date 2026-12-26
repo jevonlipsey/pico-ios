@@ -77,9 +77,9 @@
               <rect x="36" y="36" width="28" height="28" stroke="none" />
             </g>
           </svg>
-          <!-- glass and outline: one shape, and the arm that is held on it -->
+          <!-- the other looks: one shape, and the arm that is held on it -->
           <svg v-else viewBox="0 0 110 110" class="w-full h-full">
-            <g transform="translate(5,5)" :class="skin === 'glass' ? 'touch-glass-cross' : 'touch-line-cross'">
+            <g transform="translate(5,5)" :class="crossClass(skin)">
               <path v-if="skin === 'outline'" :d="CROSS" class="under" />
               <path :d="CROSS" />
               <template v-for="arm in ARMS" :key="arm.bit">
@@ -151,6 +151,7 @@ import { inputManager } from "../../input/InputManager";
 import { controlName, placeControls } from "../../input/layout";
 import { useSettingsStore } from "../../stores/settings";
 import { haptics } from "../../utils/haptics";
+import { CLASSIC_COLORS, crossClass, GLYPH_SIZE, GLYPHS, PIXEL_COLORS, skinClass } from "./buttonSkins";
 import { PIXEL_PILL, pixelButton, pixelDpad, pixelStick } from "./pixelArt";
 
 const props = defineProps({
@@ -178,8 +179,6 @@ const CROSS =
   "M36 36 V12 A14 14 0 0 1 64 12 V36 H88 A14 14 0 0 1 88 64 H64 V88 A14 14 0 0 1 36 88 V64 H12 A14 14 0 0 1 12 36 Z";
 // pixel look: rings of the joystick from the outside in, and O and X
 const STICK_RINGS = ["#000", "#83769c", "#000", "#1d2b53"];
-const PIXEL_COLORS = { o: { face: "#ff004d", glint: "#ff77a8" }, x: { face: "#29adff", glint: "#c2c3c7" } };
-const SKIN_CLASSES = { glass: "touch-glass", outline: "touch-line" };
 const PILLS = [
   { name: "menu", label: "SELECT" },
   { name: "start", label: "START" },
@@ -187,10 +186,10 @@ const PILLS = [
 
 const settings = useSettingsStore();
 const own = computed(() => settings.forGame(props.game));
-// how the buttons look. the classic classes are in the template
+// how the buttons look, see buttonSkins.js
 const skin = computed(() => own.value.buttonSkin);
 const face = (classic, isPressed) =>
-  skin.value === "classic" ? classic : [SKIN_CLASSES[skin.value], { "is-pressed": isPressed }];
+  skin.value === "classic" ? classic : [skinClass(skin.value), { "is-pressed": isPressed }];
 const area = ref(null);
 const size = reactive({ width: 0, height: 0 });
 const masks = reactive(new Array(8).fill(0));
@@ -198,8 +197,8 @@ const sticks = reactive(Array.from({ length: 8 }, () => ({ x: 0, y: 0 })));
 const held = ref("");
 
 const actionButtons = computed(() => {
-  const o = { label: "o", bit: O, color: "bg-red-500/20 border-red-500/50" };
-  const x = { label: "x", bit: X, color: "bg-blue-500/20 border-blue-500/50" };
+  const o = { label: "o", bit: O };
+  const x = { label: "x", bit: X };
   const [upper, lower] = own.value.swapButtons ? [x, o] : [o, x];
   return [
     { ...upper, slot: "upper" },
@@ -233,13 +232,6 @@ const styleOf = (name) => {
  * it, so it can only be nearly in the middle. These have as many pixels on
  * every side, and the button is as large as it takes for that to come out even.
  */
-const GLYPH_SIZE = 7;
-const pixelPath = (rows) =>
-  rows.flatMap((row, y) => [...row].map((on, x) => (on === "#" ? `M${x} ${y}h1v1h-1z` : ""))).join("");
-const GLYPHS = {
-  o: pixelPath([" ##### ", "#######", "##   ##", "##   ##", "##   ##", "#######", " ##### "]),
-  x: pixelPath(["##   ##", "### ###", " ##### ", "  ###  ", " ##### ", "### ###", "##   ##"]),
-};
 /** Size of a button and of one pixel of its letter. */
 const buttonSize = (name) => {
   const wanted = places.value[name].width;
@@ -247,14 +239,14 @@ const buttonSize = (name) => {
   const margin = Math.round((wanted - pixel * GLYPH_SIZE) / 2);
   return { pixel, margin, size: pixel * GLYPH_SIZE + margin * 2 };
 };
-const buttonClass = ({ label, color }, isPressed) => {
-  if (skin.value === "classic") return ["shadow-lg text-white", color, { "!bg-white/40": isPressed }];
+const buttonClass = ({ label }, isPressed) => {
+  if (skin.value === "classic") return ["shadow-lg text-white", CLASSIC_COLORS[label], { "!bg-white/40": isPressed }];
   // the letter takes the colour of the face it was on
   if (skin.value === "pixel") {
     const text = isPressed ? (label === "o" ? "text-[#ff004d]" : "text-[#29adff]") : "text-[#fff1e8]";
     return ["border-transparent", text];
   }
-  return face("", isPressed);
+  return [face("", isPressed), label === "o" ? "is-o" : "is-x"];
 };
 /** Paths of the pixel look. Only made anew when a control moves or changes size. */
 const art = computed(() => {

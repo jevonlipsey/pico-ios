@@ -28,7 +28,9 @@ const control = (page, name) => page.locator(`[data-control="${name}"]`);
 /** How much room there is around the letter of a button, in real pixels. See centered.spec.js. */
 async function room(page, locator) {
   const picture = await page.screenshot({ clip: await locator.boundingBox(), scale: "device" });
-  return page.evaluate(async (data) => {
+  // not every look has white letters
+  const color = await locator.evaluate((el) => getComputedStyle(el).color.match(/[\d.]+/g).slice(0, 3).map(Number));
+  return page.evaluate(async ([data, color]) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;
     await image.decode();
@@ -39,13 +41,13 @@ async function room(page, locator) {
     for (let y = 0; y < image.height; y++) {
       for (let x = 0; x < image.width; x++) {
         const i = (y * image.width + x) * 4;
-        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 200) continue;
+        if (color.some((value, channel) => Math.abs(value - pixels[i + channel]) > 45)) continue;
         [left, right] = [Math.min(left, x), Math.max(right, x)];
         [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
       }
     }
     return { left, right: image.width - 1 - right, top, bottom: image.height - 1 - bottom, letter: right - left + 1 };
-  }, picture.toString("base64"));
+  }, [picture.toString("base64"), color]);
 }
 
 const SCREENS = [
@@ -56,8 +58,10 @@ const SCREENS = [
   ["sideways", 852, 393, 1],
   ["tablet", 820, 1180, 1.1],
 ];
-for (const skin of ["glass", "pixel", "outline"]) {
-  for (const [name, width, height, scale] of SCREENS) {
+for (const skin of ["glass", "pixel", "outline", "shapes", "gems", "16bit", "cube"]) {
+  // the last four only differ in their colours
+  const screens = ["glass", "pixel", "outline"].includes(skin) ? SCREENS : SCREENS.slice(1, 2);
+  for (const [name, width, height, scale] of screens) {
     test(`${skin}: O and X are in the middle: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       // clear of Select and Start, whose pixel art is opaque and would cover the letter
@@ -112,7 +116,7 @@ const paint = (locator) =>
     }),
   );
 
-for (const skin of ["classic", "glass", "pixel", "outline"]) {
+for (const skin of ["classic", "glass", "pixel", "outline", "gems"]) {
   for (const joystick of [true, false]) {
     test(`${skin}: every control shows that it is held, ${joystick ? "joystick" : "D-pad"}`, async ({ page }) => {
       await store(page, { pico_button_skin: skin, pico_use_joystick: String(joystick) });
@@ -159,12 +163,30 @@ test("the look is chosen over a running game, and kept", async ({ page }) => {
     await page.getByRole("button", { name: /^Controls/ }).click();
   };
   await openControls();
-  const row = page.getByRole("button", { name: /Button look/ });
+  const row = page.getByRole("button", { name: /Button style/ });
+  const menu = page.getByRole("dialog", { name: "Button style" });
   await expect(row).toContainText("Classic");
-  for (const next of ["Glass", "Pixel", "Outline", "Classic", "Glass", "Pixel"]) {
-    await row.click();
-    await expect(row).toContainText(next);
+  await row.click();
+  await expect(menu.locator("[data-nav]")).toHaveCount(9);
+  await expect(menu.locator("[aria-current]")).toHaveText("Classic");
+  await menu.getByRole("button", { name: "Gems" }).click();
+  await expect(row).toContainText("Gems");
+  await expect(control(page, "upper")).toHaveClass(/touch-color-gems/);
+
+  // the keyboard starts at what is chosen
+  await expect(menu).toHaveCount(0);
+  await row.click();
+  await expect(menu.locator("[data-focused]")).toContainText("Gems");
+  for (const name of ["Shapes", "Outline", "Pixel"]) {
+    await page.keyboard.press("ArrowUp");
+    await expect(menu.locator("[data-focused]")).toContainText(name);
   }
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(row).toContainText("Pixel");
+  await row.click();
+  await menu.getByRole("button", { name: "Cancel" }).click();
+  await expect(row).toContainText("Pixel");
   expect(await page.evaluate(() => localStorage.getItem("pico_button_skin"))).toBe("pixel");
   await expect(control(page, "upper").locator("svg")).toHaveCount(2);
 
