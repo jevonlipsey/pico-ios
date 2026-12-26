@@ -192,6 +192,18 @@ describe("games", () => {
     expect(events).toEqual(["menu", "fast-on", "fast-off", "menu"]);
   });
 
+  it("rewinds while held, and stops when a menu opens on top", () => {
+    start();
+    pads = [pad(6)];
+    input.poll();
+    input.poll();
+    pads = [pad()];
+    input.poll();
+    key("keydown", "Backspace");
+    input.addLayer(() => {});
+    expect(events).toEqual(["rewind-on", "rewind-off", "rewind-on", "rewind-off"]);
+  });
+
   it("uses a new keymap right away, also while a key is held", () => {
     start();
     key("keydown", "KeyZ");
@@ -244,9 +256,10 @@ describe("places of the touch controls", () => {
     [320, 250, true],
     [1180, 820, false],
   ])("do not overlap or leave a %i x %i screen, for up to 4 players", (width, height, isPortrait) => {
-    for (const players of [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]]) {
-      const places = Object.values(placeControls(width, height, isPortrait, {}, players));
-      expect(places).toHaveLength(players.length * 3 + 2);
+    const all = [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]].flatMap((players) => [[players, false], [players, true]]);
+    for (const [players, hasRewind] of all) {
+      const places = Object.values(placeControls(width, height, isPortrait, {}, players, hasRewind));
+      expect(places).toHaveLength(players.length * 3 + (hasRewind ? 3 : 2));
       places.forEach((place, i) => {
         expect(place.x - place.width / 2).toBeGreaterThanOrEqual(-0.1);
         expect(place.y + place.height / 2).toBeLessThanOrEqual(height + 0.1);

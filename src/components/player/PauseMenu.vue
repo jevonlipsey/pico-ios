@@ -42,6 +42,8 @@ const props = defineProps({
   canSave: Boolean,
   // a save was loaded, and the moment before it is kept
   canUndo: Boolean,
+  // there are moments to go back to
+  canRewind: Boolean,
   // playing with other devices: empty if that is not possible
   together: { type: String, default: "" },
   // what a tap clicks in a mouse game, 1 left or 2 right. 0 in other games
@@ -50,7 +52,7 @@ const props = defineProps({
   startAt: { type: String, default: "" },
 });
 const emit = defineEmits([
-  "resume", "save", "load", "undo", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
+  "resume", "save", "load", "undo", "rewind", "restart", "exit", "speed", "paste", "gif", "screenshot", "switch", "together", "settings", "page", "tap-button",
 ]);
 
 const page = ref("main");
@@ -83,6 +85,7 @@ const items = computed(() => {
     props.canSave && { label: "Save state", run: () => emit("save") },
     saves.value.length && { label: "Load state", run: goTo("saves") },
     undo,
+    props.canRewind && { label: "Rewind", run: () => emit("rewind") },
     props.hasOthers && { label: "Next game", run: () => emit("switch", "next") },
     props.tapButton && {
       label: `Tap: ${props.tapButton === 2 ? "right" : "left"} click`,

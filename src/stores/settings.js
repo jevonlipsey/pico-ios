@@ -97,6 +97,8 @@ export const useSettingsStore = defineStore("settings", () => {
   const tapButtons = stored("pico_tap_buttons", {});
   const mixAudio = stored("pico_mix_audio", false);
   const autoResume = stored("pico_auto_resume", false);
+  // keep the last seconds of a game, to go back to
+  const rewind = stored("pico_rewind", true);
   const hideStarters = stored("pico_hide_starters", false);
   const shader = stored("pico_shader", "off", oneOf(SHADERS));
   const sortBy = stored("pico_sort", "lastPlayed", oneOf(["lastPlayed", "name", "newest", "oldest", "playCount"]));
@@ -192,6 +194,7 @@ export const useSettingsStore = defineStore("settings", () => {
     tapButtons,
     mixAudio,
     autoResume,
+    rewind,
     hideStarters,
     shader,
     sortBy,

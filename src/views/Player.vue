@@ -41,11 +41,26 @@
         Downloading
       </p>
       <p
-        v-if="isRunning && (speed > 1 || fastHeld)"
+        v-if="isRunning && (speed > 1 || fastHeld) && !rewindAt"
         class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
       >
         &gt;&gt;
       </p>
+      <p
+        v-if="rewindAt && !isRewindOpen"
+        class="absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
+        data-testid="rewinding"
+      >
+        &lt;&lt; {{ rewindAt.seconds.toFixed(1) }}
+      </p>
+      <RewindPanel
+        v-if="rewindAt && isRewindOpen"
+        :position="rewindAt"
+        :is-below="isPortrait && !settings.hideControls"
+        @go="rewind.goTo"
+        @done="closeRewind()"
+        @cancel="closeRewind({ cancel: true })"
+      />
     </div>
 
     <!-- below the game, or on top of it in landscape -->
@@ -61,7 +76,9 @@
         :is-editing="isEditing"
         :moved="moved"
         :players="settings.touchPlayers"
+        :has-rewind="settings.rewind"
         @menu="openMenu"
+        @rewind="holdRewind"
         @game-touch="onGameTouch"
       />
       <ControlsEditor
@@ -85,18 +102,20 @@
     </button>
 
     <PauseMenu
-      v-if="isMenuOpen && !settingsPage"
+      v-if="isMenuOpen && !settingsPage && !isRewindOpen"
       :game-id="cart"
       :speed="speed"
       :has-others="!isTest && store.all.length > 1"
       :has-page="!!page"
       :can-save="!isTest"
       :can-undo="canUndoLoad"
+      :can-rewind="canRewind"
       :together="!hosting.isAvailable ? '' : !hosting.room.value ? 'off' : hosting.guests.value ? `${hosting.guests.value} joined` : 'on'"
       @resume="closeMenu"
       @save="save"
       @load="load"
       @undo="undoLoad"
+      @rewind="openRewind"
       @restart="restart"
       @exit="exit"
       @speed="speed = $event"
@@ -134,6 +153,7 @@ import CrtScreen from "../components/player/CrtScreen.vue";
 import ControlsEditor from "../components/player/ControlsEditor.vue";
 import GameSettings from "../components/player/GameSettings.vue";
 import PauseMenu from "../components/player/PauseMenu.vue";
+import RewindPanel from "../components/player/RewindPanel.vue";
 import TouchControls from "../components/player/TouchControls.vue";
 import { TEST_CART } from "../cart/testCart";
 import { useDialogs } from "../composables/useDialogs";
@@ -171,6 +191,8 @@ const stage = ref(null);
 const controls = ref(null);
 const isMenuOpen = ref(false);
 const isEditing = ref(false);
+// going back with the slider, from the menu
+const isRewindOpen = ref(false);
 // the page of the settings that is open over the game, empty if none
 const settingsPage = ref("");
 const menuStart = ref("");
@@ -188,7 +210,8 @@ const game = useGame(stage, {
   onNotice: showToast,
   onProblem: showProblem,
 });
-const { status, error, downloading, isRunning, speed, fastHeld, canUndoLoad } = game;
+const { status, error, downloading, isRunning, speed, fastHeld, canUndoLoad, rewind } = game;
+const { position: rewindAt, canRewind } = rewind;
 
 // the settings in effect for this game
 const own = computed(() => settings.forGame(props.cart));
@@ -249,6 +272,9 @@ onMounted(() => {
       if (event === "menu") openMenu();
       if (event === "fast-on") fastHeld.value = true;
       if (event === "fast-off") fastHeld.value = false;
+      // in games that are typed into, backspace is only that
+      if (event === "rewind-on" && !(game.session.value?.launch.devkit && inputManager.device === "keyboard")) holdRewind(true);
+      if (event === "rewind-off") holdRewind(false);
     },
   });
   window.addEventListener("pointerdown", unlock, true);
@@ -276,6 +302,7 @@ async function start() {
   isLeaving = false;
   tapMouse.reset();
   isMenuOpen.value = false;
+  isRewindOpen.value = false;
   isEditing.value = false;
   settingsPage.value = "";
   menuStart.value = "";
@@ -333,7 +360,8 @@ function openMenu() {
     if (status.value === "starting") exit();
     return;
   }
-  if (isMenuOpen.value) return;
+  if (isMenuOpen.value || isRewindOpen.value) return;
+  rewind.close({ cancel: true });
   tapMouse.reset();
   menuStart.value = "";
   game.session.value.pause("menu");
@@ -419,6 +447,27 @@ async function shareScreenshot() {
 
 // the game stays paused, and is saved like whenever the app is left
 const openPage = () => window.open(page.value, "_system");
+
+// ------------------------------------------------------------------ rewind
+
+function holdRewind(isHeld) {
+  if (!isHeld) return rewind.release();
+  if (isRunning.value && !isMenuOpen.value && !isRewindOpen.value) rewind.hold();
+}
+
+function openRewind() {
+  if (rewind.open()) isRewindOpen.value = true;
+}
+
+/** Cancelling goes back to the menu, where it was opened. */
+async function closeRewind(options) {
+  await rewind.close(options);
+  isRewindOpen.value = false;
+  menuStart.value = "Rewind";
+  if (!options?.cancel) closeMenu();
+}
+// it can also end by itself, when it does not work any more
+watch(rewindAt, (at) => !at && (isRewindOpen.value = false));
 
 // ---------------------------------------------------------------- settings
 

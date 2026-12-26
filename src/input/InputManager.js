@@ -4,6 +4,8 @@ const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const STICK = 0.35;
 const REPEAT_DELAY = 400;
 const REPEAT_RATE = 100;
+// events of a game that also tell when they end
+const HOLDS = ["fast", "rewind"];
 const MOVES = ["nav-up", "nav-down", "nav-left", "nav-right"];
 
 const isTextField = (el) =>
@@ -24,6 +26,7 @@ function readGamepad(pad) {
     y: on(3),
     l1: on(4),
     r1: on(5),
+    l2: on(6),
     r2: on(7),
     select: on(8) || on(16),
     start: on(9),
@@ -39,7 +42,8 @@ function readGamepad(pad) {
  * - addLayer(handler): handler(event) with event nav-up, nav-down, nav-left,
  *   nav-right, confirm, back, edit, previous, next
  * - addGameLayer({ onButtons, onEvent, onKey }): onButtons gets a bitmask for
- *   each of the eight players, onEvent gets menu, fast-on and fast-off
+ *   each of the eight players, onEvent gets menu, and fast-on, fast-off,
+ *   rewind-on and rewind-off for what works while it is held
  *
  * When the top layer changes, whatever is held down then has to be released
  * before it counts again. So one press never does two things.
@@ -140,6 +144,7 @@ export class InputManager {
 
   topChanged(previous) {
     previous?.game?.onButtons(new Array(8).fill(0));
+    for (const event of HOLDS) if (this.held.has(event)) previous?.game?.onEvent(`${event}-off`);
     this.blockHeld();
   }
 
@@ -252,6 +257,7 @@ export class InputManager {
     if (this.top?.game) {
       add("menu", any("select") || this.keys.has("Escape"));
       add("fast", any("r2") || this.keys.has("Tab"));
+      add("rewind", any("l2") || this.keys.has("Backspace"));
       return events;
     }
     add("nav-up", any("up") || keys & UP);
@@ -280,7 +286,7 @@ export class InputManager {
     for (const event of [...this.held.keys()]) {
       if (now.has(event)) continue;
       this.held.delete(event);
-      if (event === "fast") top.game?.onEvent("fast-off");
+      if (HOLDS.includes(event)) top.game?.onEvent(`${event}-off`);
     }
 
     if (top.game) {
@@ -315,7 +321,7 @@ export class InputManager {
 
   send(layer, event) {
     try {
-      if (layer.game) layer.game.onEvent(event === "fast" ? "fast-on" : event);
+      if (layer.game) layer.game.onEvent(HOLDS.includes(event) ? `${event}-on` : event);
       else layer.handler(event);
     } catch (e) {
       console.error(`[input] ${event} failed`, e);

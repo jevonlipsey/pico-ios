@@ -118,9 +118,9 @@
         </div>
       </template>
 
-      <!-- select opens our menu, start the one of the cart -->
+      <!-- select opens our menu, start the one of the cart. rewind works while held -->
       <div
-        v-for="pill in PILLS"
+        v-for="pill in pills"
         :key="pill.name"
         class="control flex flex-col items-center justify-center gap-1"
         :style="styleOf(pill.name)"
@@ -161,10 +161,12 @@ const props = defineProps({
   moved: { type: Object, default: () => ({}) },
   // who plays on this screen, 0 to 7
   players: { type: Array, default: () => [0] },
+  // show the button that goes back in the game
+  hasRewind: Boolean,
   // the cart, which may have settings of its own
   game: { type: String, default: "" },
 });
-const emit = defineEmits(["menu", "game-touch"]);
+const emit = defineEmits(["menu", "game-touch", "rewind"]);
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 const DIRECTIONS = LEFT | RIGHT | UP | DOWN;
@@ -181,8 +183,10 @@ const CROSS =
 const STICK_RINGS = ["#000", "#83769c", "#000", "#1d2b53"];
 const PILLS = [
   { name: "menu", label: "SELECT" },
+  { name: "rewind", label: "REWIND" },
   { name: "start", label: "START" },
 ];
+const pills = computed(() => PILLS.filter(({ name }) => places.value[name]));
 
 const settings = useSettingsStore();
 const own = computed(() => settings.forGame(props.game));
@@ -215,7 +219,7 @@ const pads = computed(() =>
   })),
 );
 const places = computed(() =>
-  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value) : null,
+  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.hasRewind) : null,
 );
 const styleOf = (name) => {
   const { x, y, width, height } = places.value[name];
@@ -297,15 +301,20 @@ function onDown(e) {
   e.preventDefault();
   area.value.setPointerCapture?.(e.pointerId);
   fingers.set(e.pointerId, finger);
-  if (finger.role === "menu" || finger.role === "start") held.value = finger.role;
+  if (["menu", "start", "rewind"].includes(finger.role)) held.value = finger.role;
+  if (finger.role === "rewind") {
+    haptics.impact(ImpactStyle.Light);
+    emit("rewind", true);
+  }
   update(finger, point);
 }
 
 /** What a finger that lands here will do. */
 function grab(point) {
-  const { menu, start } = places.value;
+  const { menu, start, rewind } = places.value;
   if (isIn(point, menu, 4)) return { role: "menu" };
   if (isIn(point, start, 4)) return { role: "start", player: players.value[0], bits: PAUSE };
+  if (rewind && isIn(point, rewind, 4)) return { role: "rewind" };
   // exact hits first, because the controls of two players can be close
   for (const slop of [0, SLOP]) {
     for (const { player, dpad: dpadName, buttons } of pads.value) {
@@ -349,6 +358,7 @@ function onUp(e) {
   fingers.delete(e.pointerId);
   if (finger.role === "dpad") sticks[finger.player].x = sticks[finger.player].y = 0;
   if (finger.role === held.value) held.value = "";
+  if (finger.role === "rewind") emit("rewind", false);
   send();
   if (finger.role === "menu" && e.type === "pointerup" && isIn(at(e), places.value.menu, 20)) {
     haptics.impact(ImpactStyle.Heavy);
@@ -403,6 +413,7 @@ function send() {
 }
 
 function releaseAll() {
+  if ([...fingers.values()].some(({ role }) => role === "rewind")) emit("rewind", false);
   fingers.clear();
   held.value = "";
   for (const stick of sticks) stick.x = stick.y = 0;

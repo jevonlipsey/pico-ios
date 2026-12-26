@@ -204,6 +204,24 @@ export class EngineSession {
     this.p8.restore(heap, ticks);
   }
 
+  // for Rewind.js, which does this too often to make a new snapshot each time
+  get memoryUsed() {
+    return this.p8.used();
+  }
+
+  get ticks() {
+    return this.p8.ticks();
+  }
+
+  copyMemory(bytes) {
+    return this.p8.copyInto(bytes);
+  }
+
+  /** Shows a part of a canvas instead of the game, until its next frame. */
+  drawPicture(source, [x, y, width, height]) {
+    this.p8.drawPicture(source, x, y, width, height);
+  }
+
   close() {
     if (this.state === "closed") return;
     this.state = "closed";

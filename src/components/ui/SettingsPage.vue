@@ -258,6 +258,7 @@ const PAGES = {
       {
         items: [
           toggle("autoResume", "Continue where I left off", "Load the autosave when a game starts"),
+          toggle("rewind", "Rewind", "Go back up to 30 seconds. Hold Rewind, L2 or Backspace, or use the pause menu."),
           openPage("saves", "Saved games", "Load, share or delete save states"),
           ...(props.game
             ? []

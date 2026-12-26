@@ -570,7 +570,7 @@ test("two players on one screen", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await startGame(page);
-  await expect(page.locator("[data-control]")).toHaveCount(8);
+  await expect(page.locator("[data-control]")).toHaveCount(9);
 
   const masks = () => engine(page, (w) => w.pico8_buttons.slice(0, 3));
   const finger = (type, id, x, y) =>

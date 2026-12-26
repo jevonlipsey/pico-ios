@@ -10,6 +10,7 @@ import { share } from "../services/share";
 import { stemOf } from "../library/names";
 import { EngineSession } from "./EngineSession";
 import { prepareLaunch } from "./launch";
+import { useRewind } from "./useRewind";
 
 const AUTOSAVE_EVERY = 5 * 60 * 1000;
 // shorter visits do not replace the automatic save of a longer one
@@ -40,6 +41,8 @@ export function useGame(stage, events) {
   const beforeLoad = shallowRef(null);
 
   const isRunning = computed(() => status.value === "running");
+  const redraw = () => drawListeners.forEach((draw) => draw(session.value.canvas));
+  const rewind = useRewind(session, isRunning, { redraw, onNotice: events.onNotice });
 
   /** @param {{ param?: string, state?: string }} [launchOptions] */
   async function open(gameId, launchOptions = {}) {
@@ -56,7 +59,10 @@ export function useGame(stage, events) {
       const launch = await prepareLaunch(library, id, options);
       if (id !== gameId || !stage.value) return;
       mine = new EngineSession(launch, {
-        onDraw: () => drawListeners.forEach((draw) => draw(mine.canvas)),
+        onDraw() {
+          drawListeners.forEach((draw) => draw(mine.canvas));
+          rewind.tick();
+        },
         onFrame: () => events.onFrame?.(),
         onFetch: async (request) => {
           downloading.value = true;
@@ -241,6 +247,7 @@ export function useGame(stage, events) {
     playedFor,
     saveState,
     loadState,
+    rewind,
     undoLoad,
     canUndoLoad: computed(() => !!beforeLoad.value),
     /** Calls back with the canvas after every frame. */

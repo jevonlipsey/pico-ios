@@ -231,11 +231,33 @@ var P8 = {
     return Date.now() - SDL.startTime + Module.pocket8ClockOffset;
   },
 
+  /** How much of the heap is in use. The rest was never allocated. */
+  used: function () {
+    return HEAP32[DYNAMICTOP_PTR >> 2];
+  },
+
   /** Everything the engine knows lives in its heap, so that is the save state. */
   snapshot: function () {
-    // the rest of the heap was never allocated
-    var used = HEAP32[DYNAMICTOP_PTR >> 2];
-    return { heap: HEAPU8.slice(0, used), ticks: P8.ticks() };
+    return { heap: HEAPU8.slice(0, P8.used()), ticks: P8.ticks() };
+  },
+
+  /** The same into memory that is there already, at least `used()` bytes. */
+  copyInto: function (bytes) {
+    var used = P8.used();
+    bytes.set(HEAPU8.subarray(0, used));
+    bytes.fill(0, used);
+    return { used: used, ticks: P8.ticks() };
+  },
+
+  /** Shows a part of another canvas, until the next frame. */
+  drawPicture: function (source, x, y, width, height) {
+    var canvas = Module.canvas;
+    var context = canvas.getContext("2d");
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
+    context.restore();
   },
 
   restore: function (heap, ticks) {

@@ -79,6 +79,7 @@ const LABELS = {
   upper: settings.swapButtons ? "X" : "O",
   lower: settings.swapButtons ? "O" : "X",
   menu: "Select",
+  rewind: "Rewind",
   start: "Start",
 };
 const labelOf = (name) => {
