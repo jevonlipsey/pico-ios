@@ -7,6 +7,7 @@ import { fetchGame } from "../services/web";
 import { sameBytes } from "../utils/bytes";
 import { prepareExport, prepareImport } from "./importer";
 import { isNewVersion } from "./versions";
+import { revisionOrder, threadOf } from "./updates";
 import { allParts, groupCarts } from "./parts";
 import {
   capitalized,
@@ -151,6 +152,7 @@ export class Library {
     return {
       id: file.id,
       name: meta.displayName || meta.title || (isNumber && capitalized(title)) || nameFromFile(file.id),
+      version: this.versionNote(file.id, meta),
       author: meta.author || author || "",
       folder: meta.source && meta.subCarts?.length ? folderOf(folder) : folder,
       cover: this.coverOf(file.id),
@@ -163,6 +165,23 @@ export class Library {
       source: meta.source || null,
       devkit: !!devkit,
     };
+  }
+
+  /** Tells an older revision of a BBS cart from a newer one that is here too. */
+  versionNote(id, { bbsId, bbsMid }) {
+    if (!bbsId) return "";
+    const thread = threadOf({ bbsId, bbsMid });
+    const hasNewer = Object.entries(this.metadata).some(
+      ([other, meta]) =>
+        other !== id &&
+        meta.bbsId &&
+        this.files.has(other) &&
+        threadOf(meta) === thread &&
+        revisionOrder(meta.bbsId) > revisionOrder(bbsId),
+    );
+    if (!hasNewer) return "";
+    // the oldest carts only have a number, which says nothing to anyone
+    return /-\d+$/.test(bbsId) ? `version ${revisionOrder(bbsId)}` : "old version";
   }
 
   find(id) {
@@ -538,6 +557,44 @@ export class Library {
         bbsId: exact,
         ...(info?.title && { title: info.title }),
         ...(info?.author && { author: info.author }),
+      };
+      await this.saveMetadata();
+      await this.saveIndex();
+      this.changed();
+      return id;
+    });
+  }
+
+  /**
+   * Adds a newer revision next to the game `old`, which stays as it is, since
+   * its saves only fit that revision. See updates.js. Returns the new id.
+   */
+  addUpdate(old, { lid, mid, bytes, info }) {
+    const cart = inspectCart(readCart(bytes));
+    return this.exclusive(async () => {
+      const before = this.metadata[old] || {};
+      const folder = folderOf(old);
+      const wanted = `${folder && `${folder}/`}${lid}.p8.png`;
+      const isTaken = async (id) =>
+        (await storage.exists(cartPath(id))) && !sameBytes(await storage.readBytes(cartPath(id)), bytes);
+      let id = wanted;
+      for (let n = 2; await isTaken(id); n++) id = numbered(wanted, n);
+
+      await this.store(id, bytes, cart);
+      // the oldest carts have numbers that do not show they belong together
+      const bbsMid = mid && mid !== withoutRevision(lid) ? mid : null;
+      if (bbsMid) this.metadata[old] = { ...before, bbsMid };
+      this.metadata[id] = {
+        playCount: 0,
+        lastPlayed: 0,
+        ...this.metadata[id],
+        bbsId: lid,
+        ...(bbsMid && { bbsMid }),
+        ...(info?.title && { title: info.title }),
+        ...(info?.author && { author: info.author }),
+        ...(before.isFavorite && { isFavorite: true, changed: Date.now() }),
+        // carts it loads from files are shared with the old revision
+        ...(cart.usesLoad && before.subCarts && { subCarts: [...before.subCarts] }),
       };
       await this.saveMetadata();
       await this.saveIndex();

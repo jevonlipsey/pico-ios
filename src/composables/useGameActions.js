@@ -2,6 +2,7 @@ import { useRouter } from "vue-router";
 import { TEST_CART } from "../cart/testCart";
 import { library } from "../library/library";
 import { stemOf } from "../library/names";
+import { findUpdate } from "../library/updates";
 import { linkTo, pageOf } from "../services/deepLinks";
 import { share } from "../services/share";
 import { states } from "../saves/states";
@@ -59,12 +60,57 @@ export function useGameActions() {
     }
   }
 
+  /** Only when asked for: nothing looks for updates by itself. */
+  async function update(game) {
+    const screen = router.currentRoute.value.fullPath;
+    // the player went elsewhere while the BBS answered
+    const hasLeft = () => router.currentRoute.value.fullPath !== screen;
+    showToast("Looking for an update...", { duration: 60000 });
+    let found;
+    try {
+      found = await findUpdate(library, game.id);
+    } catch (e) {
+      console.warn("[updates] could not check", game.id, e);
+      showToast("Could not check for an update. Are you online?");
+      return;
+    }
+    if (found.status === "gone") return showToast("This game is no longer on the BBS");
+    if (found.status === "current") return showToast(`${game.name} is up to date`);
+    showToast("");
+    if (hasLeft()) return;
+
+    if (found.status === "here") {
+      const yes = await confirm({
+        title: "You already have the newer version",
+        message: `${library.find(found.id).name} is in your library.`,
+        action: "Play",
+      });
+      if (yes) await play(found.id);
+      return;
+    }
+
+    const yes = await confirm({
+      title: "There is a newer version",
+      message: [
+        "This one stays, with its saves, until you delete it.",
+        found.keepsData && "What the game saved itself, like high scores, carries over.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      action: "Get it",
+    });
+    if (!yes) return;
+    const id = await library.addUpdate(game.id, found);
+    haptics.success();
+    showToast(`Added the new ${library.find(id).name}`);
+  }
+
   async function openMenu(game) {
     haptics.impact("MEDIUM");
     const autosave = await autosaveOf(game.id);
     const action = await choose({
       title: game.name,
-      message: [game.author && `by ${game.author}`, game.playCount && `Played ${game.playCount}x`]
+      message: [game.author && `by ${game.author}`, game.version, game.playCount && `Played ${game.playCount}x`]
         .filter(Boolean)
         .join("\n"),
       image: game.cover,
@@ -76,6 +122,7 @@ export function useGameActions() {
         { label: "Share cart", value: "share" },
         { label: "Copy link", value: "link", hint: "for shortcuts" },
         pageOf(game) && { label: "Open its page", value: "page" },
+        game.bbsId && { label: "Look for an update", value: "update" },
         { label: "Delete", value: "delete", danger: true },
       ].filter(Boolean),
     });
@@ -92,6 +139,7 @@ export function useGameActions() {
       }
       // in the system browser, so its author gets the visit
       if (action === "page") window.open(pageOf(game), "_system");
+      if (action === "update") await update(game);
       if (action === "delete") await remove(game);
     } catch (e) {
       console.error("[library] action failed", action, e);

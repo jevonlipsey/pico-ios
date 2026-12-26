@@ -48,14 +48,15 @@ export const bbs = {
   /**
    * Looks up a cart. The id may leave out the revision ("snekburd"), the
    * answer has the newest one. Returns null if there is no such cart.
+   * With fresh, fails when offline instead of answering from last time.
    */
-  async info(id) {
+  async info(id, { fresh } = {}) {
     if (!isBbsId(id)) return null;
     let text;
     try {
       text = await get(`${SITE}/bbs/cpost_lister3.php?nfo=1&version=000207e&lid=${id}`);
     } catch (e) {
-      text = await cached(`${id}.nfo`, Encoding.UTF8);
+      text = !fresh && (await cached(`${id}.nfo`, Encoding.UTF8));
       if (!text) throw e;
       return parseInfo(text);
     }
