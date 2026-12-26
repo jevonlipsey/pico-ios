@@ -2,7 +2,7 @@
   <button
     data-nav
     :data-game="game.id"
-    :aria-label="game.name"
+    :aria-label="game.version ? `${game.name}, ${game.version}` : game.name"
     class="game-card relative aspect-[4/5] rounded-2xl text-left bg-white/5 border border-white/10 shadow-lg"
     v-on="press"
   >
@@ -24,6 +24,7 @@
         class="absolute bottom-0 inset-x-0 px-2.5 pb-2.5 pt-10 bg-gradient-to-t from-black/90 via-black/70 to-transparent text-white font-medium text-xs sm:text-sm leading-tight"
       >
         <span class="line-clamp-2 break-words">{{ game.name }}</span>
+        <span v-if="game.version" class="block text-[10px] sm:text-xs font-normal text-white/50">{{ game.version }}</span>
       </span>
     </span>
     <span
