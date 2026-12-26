@@ -22,7 +22,7 @@ Once, with the developer account:
 For every version, after Apple approved it (App Store versions are notarized with that):
 
 1. Get the [package ID](https://developer.apple.com/help/app-store-connect/distributing-apps-in-the-european-union/get-an-alternative-distribution-package-id/) and [download the package](https://faq.altstore.io/developers/rest-api#download-adp). Do not change any file in it.
-2. `npm run pal -- <folder of the package> v2.0.0`
+2. `npm run pal -- <folder of the package> v2.1.0`. The version comes from the package, the permissions from `altstore.json`: they have to be those of that version.
 3. Add the files it lists to the GitHub release with that tag, and merge `altstore-pal.json` to `main`.
 
 People then add `https://raw.githubusercontent.com/jevonlipsey/pico-ios/main/altstore-pal.json` in AltStore PAL.

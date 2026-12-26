@@ -1,0 +1,58 @@
+{
+  "name": "Pocket8",
+  "identifier": "com.jevon.pocket8.source.pal",
+  "subtitle": "An iOS Native Emulator for the PICO-8 fantasy console. Free and Open Source.",
+  "description": "The official source for Pocket8.",
+  "iconURL": "https://raw.githubusercontent.com/jevonlipsey/pico-ios/refs/heads/main/assets/icon.png",
+  "website": "https://github.com/jevonlipsey/pico-ios",
+  "tintColor": "#8e2de2",
+  "apps": [
+    {
+      "name": "Pocket8",
+      "bundleIdentifier": "com.jevon.pocket8",
+      "developerName": "Jevon Lipsey",
+      "subtitle": "An iOS Native Emulator for the PICO-8 fantasy console. Free and Open Source.",
+      "localizedDescription": "The official source for Pocket8.",
+      "iconURL": "https://raw.githubusercontent.com/jevonlipsey/pico-ios/refs/heads/main/assets/icon.png",
+      "tintColor": "#8e2de2",
+      "marketplaceID": "6758171942",
+      "versions": [
+        {
+          "version": "2.0.0",
+          "buildVersion": "16",
+          "date": "2026-12-26",
+          "localizedDescription": "v2.0: Rebuilt around the PICO-8 engine.\n\n• Nine free games to start with\n• Multicart games work\n• Move and resize every touch button\n• Menus work with a controller, up to 8 players\n• Fast forward, CRT screen effects, GIF sharing\n• Safer save states, and backups in one file\n• New: play with iPhones and iPads nearby, sync through iCloud Drive",
+          "downloadURL": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/manifest.json",
+          "assetURLs": {
+            "manifest": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/manifest.json",
+            "signature": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/signature",
+            "0807b503-dca3-337b-8851-3314d5e1682a": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/0807b503-dca3-337b-8851-3314d5e1682a.ipa",
+            "23bd8ba7-f432-3606-8d4d-ca8dd8066563": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/23bd8ba7-f432-3606-8d4d-ca8dd8066563.ipa",
+            "25cfb9be-9af5-3b8a-9a4d-1b35fd93cc30": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/25cfb9be-9af5-3b8a-9a4d-1b35fd93cc30.ipa",
+            "4c36564b-3ad3-340c-9c80-c980606292f9": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/4c36564b-3ad3-340c-9c80-c980606292f9.ipa",
+            "61f6bf39-d000-3070-bee4-f38c3fe61f7a": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/61f6bf39-d000-3070-bee4-f38c3fe61f7a.ipa",
+            "6cb8d5ba-edc5-3311-b49f-2c1d6913c5da": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/6cb8d5ba-edc5-3311-b49f-2c1d6913c5da.ipa",
+            "6edec65d-2cee-364c-9daa-9b3d68be1cb4": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/6edec65d-2cee-364c-9daa-9b3d68be1cb4.ipa",
+            "71ba2804-57b3-3cca-b60a-038627f7b075": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/71ba2804-57b3-3cca-b60a-038627f7b075.ipa",
+            "a934599f-a9e9-34c8-b93d-2e63c5d5a78b": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/a934599f-a9e9-34c8-b93d-2e63c5d5a78b.ipa",
+            "b45686da-0f92-3644-9109-011e7e1a41f4": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/b45686da-0f92-3644-9109-011e7e1a41f4.ipa",
+            "f89ca417-c6f1-3889-b91e-a8be4c0506eb": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/f89ca417-c6f1-3889-b91e-a8be4c0506eb.ipa",
+            "fb89292e-9595-3fe6-bc2b-bb79dac8dd37": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/fb89292e-9595-3fe6-bc2b-bb79dac8dd37.ipa",
+            "13b8c2dc-94df-3a5b-8ec7-e7dba711bc0f": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/13b8c2dc-94df-3a5b-8ec7-e7dba711bc0f.ipa",
+            "23bc6948-e696-343c-83ac-219e7a56e101": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/23bc6948-e696-343c-83ac-219e7a56e101.ipa",
+            "2fc0f885-7702-3bbc-b134-788527e4490c": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/2fc0f885-7702-3bbc-b134-788527e4490c.ipa",
+            "a63ba8b1-5c5c-3228-8995-02a29c787709": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.0.0/a63ba8b1-5c5c-3228-8995-02a29c787709.ipa"
+          },
+          "size": 4632733,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "To play together with other devices nearby."
+        }
+      }
+    }
+  ]
+}

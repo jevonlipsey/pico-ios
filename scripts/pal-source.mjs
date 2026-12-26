@@ -76,16 +76,18 @@ function listFiles(folder) {
 
 function main([folder, tag]) {
   if (!folder || !tag) throw new Error("Usage: npm run pal -- <folder of the ADP> <release tag>");
-  const project = readFileSync("ios/App/App.xcodeproj/project.pbxproj", "utf8");
-  const setting = (name) => new RegExp(`${name} = ([^;]+);`).exec(project)[1];
   const source = JSON.parse(readFileSync("altstore.json", "utf8"));
   const old = existsSync(OUTPUT) ? JSON.parse(readFileSync(OUTPUT, "utf8")).apps[0].versions : [];
-  const version = setting("MARKETING_VERSION");
   const files = listFiles(folder);
+  const manifest = files.find(({ path }) => basename(path) === "manifest.json");
+  if (!manifest) throw new Error("This is not a complete package, it has no manifest.");
+  // from the package, the project may be further already
+  const { shortVersionString: version, bundleVersion: build } = JSON.parse(readFileSync(manifest.path, "utf8"));
+  if (tag !== `v${version}`) throw new Error(`The package is version ${version}, the release is ${tag}.`);
   const result = makePalSource(source, old, files, {
     tag,
     version,
-    build: setting("CURRENT_PROJECT_VERSION"),
+    build,
     // the same as for sideloading, if that is there already
     notes: source.apps[0].versions.find((v) => v.version === version)?.localizedDescription || `v${version}`,
     date: new Date().toISOString().slice(0, 10),
