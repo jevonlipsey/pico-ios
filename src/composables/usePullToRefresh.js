@@ -1,60 +1,93 @@
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted } from "vue";
+import { haptics } from "../utils/haptics";
 
-const DISTANCE = 140;
-const THRESHOLD = 0.8;
+/** How far the list has to come down, in pixels. It also rests there meanwhile. */
+const ENOUGH = 64;
 // reading the folder takes a moment too short to see
 const AT_LEAST = 600;
+const SETTLE = "transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s";
+
+/** Follows the finger less the further it goes, like lists do on iOS. */
+export const resist = (distance, height) => (1 - 1 / ((Math.max(0, distance) * 0.55) / height + 1)) * height;
 
 /**
  * Pulling a list down at its top. iOS wants the same movement for its bouncing,
  * so this takes it over from the first move on, which only works with listeners
  * that are not passive.
  *
- * @param {import("vue").Ref<HTMLElement>} scroller
+ * What moves is styled directly and once per frame: drawing the whole library
+ * again for every move of the finger is not smooth.
+ *
+ * @param {{ scroller, content, spinner }} elements refs. the spinner turns with
+ *   the pull and is in the gap above the content
  * @param {() => Promise<void>} refresh
  */
-export function usePullToRefresh(scroller, refresh) {
-  /** 0 to 1.4, released from 0.8 on it refreshes */
-  const progress = ref(0);
-  const isRefreshing = ref(false);
+export function usePullToRefresh({ scroller, content, spinner }, refresh) {
+  // idle, pulling, ready (letting go refreshes) or refreshing. not reactive,
+  // the spinner has it as data-state for its classes
+  let state = "idle";
   let start = null;
-  let isPulling = false;
+  let offset = 0;
+  let frame = 0;
+
+  function draw() {
+    frame = 0;
+    if (!content.value || !spinner.value) return;
+    const part = Math.min(1, offset / ENOUGH);
+    const transition = state === "pulling" || state === "ready" ? "none" : SETTLE;
+    Object.assign(content.value.style, { transition, transform: offset ? `translate3d(0, ${offset}px, 0)` : "" });
+    spinner.value.dataset.state = state;
+    Object.assign(spinner.value.style, {
+      transition,
+      opacity: part * part,
+      transform: `translate3d(-50%, ${offset / 2}px, 0) scale(${0.6 + part * 0.4}) rotate(${offset * 3}deg)`,
+    });
+  }
+  function moveTo(next) {
+    offset = next;
+    frame ||= requestAnimationFrame(draw);
+  }
 
   const onStart = (e) => {
-    const canPull = e.touches.length === 1 && scroller.value.scrollTop <= 0 && !isRefreshing.value;
+    const canPull = e.touches.length === 1 && scroller.value.scrollTop <= 0 && state === "idle";
     start = canPull ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
-    isPulling = false;
   };
   const onMove = (e) => {
     if (!start) return;
-    const dx = e.touches[0].clientX - start.x;
-    const dy = e.touches[0].clientY - start.y;
-    if (!isPulling) {
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (state === "idle") {
+      const dx = x - start.x;
+      const dy = y - start.y;
       if (!dx && !dy) return;
       // the first move decides: scrolling the list, or something sideways
       if (dy <= 0 || Math.abs(dx) > dy) return void (start = null);
-      isPulling = true;
+      state = "pulling";
+      // iOS keeps the first few pixels to itself. counting them would be a jump
+      start.y = y;
     }
     // not possible while iOS still bounces from the last movement, the pull counts anyway
     if (e.cancelable) e.preventDefault();
-    progress.value = Math.max(0, Math.min(dy / DISTANCE, 1.4));
+    const next = resist(y - start.y, scroller.value.clientHeight);
+    const now = next >= ENOUGH ? "ready" : "pulling";
+    if (now === "ready" && state !== "ready") haptics.impact();
+    state = now;
+    moveTo(next);
   };
   const onEnd = async (e) => {
-    const isEnough = isPulling && e.type === "touchend" && progress.value >= THRESHOLD;
     start = null;
-    isPulling = false;
-    if (isRefreshing.value) return;
-    if (!isEnough) {
-      progress.value = 0;
+    if (state === "idle" || state === "refreshing") return;
+    if (state !== "ready" || e.type !== "touchend") {
+      state = "idle";
+      moveTo(0);
       return;
     }
-    isRefreshing.value = true;
-    progress.value = THRESHOLD;
+    state = "refreshing";
+    moveTo(ENOUGH);
     try {
       await Promise.all([refresh(), new Promise((resolve) => setTimeout(resolve, AT_LEAST))]);
     } finally {
-      isRefreshing.value = false;
-      progress.value = 0;
+      state = "idle";
+      moveTo(0);
     }
   };
 
@@ -67,7 +100,7 @@ export function usePullToRefresh(scroller, refresh) {
     }
   });
   onUnmounted(() => {
+    cancelAnimationFrame(frame);
     for (const [type, listener] of Object.entries(listeners)) element.removeEventListener(type, listener);
   });
-  return { progress, isRefreshing };
 }

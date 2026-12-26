@@ -24,11 +24,14 @@ export const recentGames = (games) =>
 export function setUpShortcuts() {
   if (!isIos) return;
   let shown = null;
-  library.onChange(() => {
+  const update = () => {
     const items = recentGames(library.games());
     const text = JSON.stringify(items);
     if (text === shown) return;
     shown = text;
     Pocket8.setShortcuts({ items }).catch((e) => console.warn("[shortcuts]", e));
-  });
+  };
+  library.onChange(update);
+  // without a change too: after an update of the app the widget has nothing yet
+  library.init().then(update, () => {});
 }

@@ -4,6 +4,7 @@ import { library } from "../library/library";
 import { stemOf } from "../library/names";
 import { findUpdate } from "../library/updates";
 import { linkTo, pageOf } from "../services/deepLinks";
+import { duration, playTime } from "../services/playTime";
 import { share } from "../services/share";
 import { states } from "../saves/states";
 import { useSettingsStore } from "../stores/settings";
@@ -61,18 +62,27 @@ export function useGameActions() {
     }
   }
 
+  /** "Played 12 times, 1 h 20 min" */
+  function played({ id, playCount }) {
+    if (!playCount) return "";
+    const times = playCount === 1 ? "Played once" : `Played ${playCount} times`;
+    // counted since 2.1, so it may be unknown
+    const time = playTime.of(id);
+    return time >= 60000 ? `${times}, ${duration(time)}` : times;
+  }
+
   /** Only when asked for: nothing looks for updates by itself. */
   async function update(game) {
     const screen = router.currentRoute.value.fullPath;
     // the player went elsewhere while the BBS answered
     const hasLeft = () => router.currentRoute.value.fullPath !== screen;
-    showToast("Looking for an update...", { duration: 60000 });
+    showToast("Checking for updates...", { duration: 60000 });
     let found;
     try {
       found = await findUpdate(library, game.id);
     } catch (e) {
       console.warn("[updates] could not check", game.id, e);
-      showToast("Could not check for an update. Are you online?");
+      showToast("Could not check for updates. Are you online?");
       return;
     }
     if (found.status === "gone") return showToast("This game is no longer on the BBS");
@@ -91,14 +101,14 @@ export function useGameActions() {
     }
 
     const yes = await confirm({
-      title: "There is a newer version",
+      title: "Update available",
       message: [
-        "This one stays, with its saves, until you delete it.",
-        found.keepsData && "What the game saved itself, like high scores, carries over.",
+        "The new version is added to your library. The current version and its save states are kept.",
+        found.keepsData && "In-game progress and high scores carry over.",
       ]
         .filter(Boolean)
         .join("\n\n"),
-      action: "Get it",
+      action: "Download",
     });
     if (!yes) return;
     const id = await library.addUpdate(game.id, found);
@@ -108,10 +118,11 @@ export function useGameActions() {
 
   async function openMenu(game) {
     haptics.impact("MEDIUM");
-    const autosave = await autosaveOf(game.id);
+    // the menu also opens without the play time
+    const [autosave] = await Promise.all([autosaveOf(game.id), playTime.load().catch(() => {})]);
     const action = await choose({
       title: game.name,
-      message: [game.author && `by ${game.author}`, game.version, game.playCount && `Played ${game.playCount}x`]
+      message: [game.author && `by ${game.author}`, game.version, played(game)]
         .filter(Boolean)
         .join("\n"),
       image: game.cover,
@@ -122,8 +133,8 @@ export function useGameActions() {
         { label: "Rename", value: "rename" },
         { label: "Share cart", value: "share" },
         { label: "Copy link", value: "link", hint: "for shortcuts" },
-        pageOf(game) && { label: "Open its page", value: "page" },
-        game.bbsId && { label: "Look for an update", value: "update" },
+        pageOf(game) && { label: "Open game page", value: "page" },
+        game.bbsId && { label: "Check updates", value: "update" },
         { label: "Delete", value: "delete", danger: true },
       ].filter(Boolean),
     });

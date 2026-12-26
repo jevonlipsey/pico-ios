@@ -57,7 +57,7 @@ test("a link to an itch page plays its game, and only downloads it once", async 
 
   await card(page, "Tiny Game").click({ button: "right" });
   await page.evaluate(() => (window.open = (url) => (window.opened = url)));
-  await page.getByRole("button", { name: "Open its page" }).click();
+  await page.getByRole("button", { name: "Open game page" }).click();
   expect(await page.evaluate(() => window.opened)).toBe(ITCH);
 });
 
@@ -71,7 +71,7 @@ test("the page of a game can be opened while playing it", async ({ page }) => {
   }).toPass();
   await page.getByRole("button", { name: "More" }).click();
   await page.evaluate(() => (window.open = (url) => (window.opened = url)));
-  await page.getByRole("button", { name: "Open its page" }).click();
+  await page.getByRole("button", { name: "Open game page" }).click();
   expect(await page.evaluate(() => window.opened)).toBe(ITCH);
   await expect(page.getByTestId("pause-menu")).toBeVisible();
 });

@@ -7,21 +7,29 @@
     @dragleave.self="isDropping = false"
     @drop.prevent="onDrop"
   >
+    <!-- in the gap that opens above the list, see usePullToRefresh -->
     <div
-      class="fixed top-[calc(env(safe-area-inset-top)+8px)] left-1/2 z-30 pointer-events-none glass-panel px-4 py-2 rounded-full text-xs font-bold uppercase tracking-widest"
-      :style="{
-        opacity: Math.min(1, pull.progress.value * 1.5),
-        transform: `translate(-50%, ${pull.progress.value * 24 - 12}px)`,
-        transition: pull.progress.value ? 'none' : 'all 0.25s',
-      }"
+      ref="spinner"
+      aria-hidden="true"
+      data-testid="pull-spinner"
+      data-state="idle"
+      class="group absolute top-[calc(env(safe-area-inset-top)+0.25rem)] left-1/2 w-7 h-7 opacity-0 pointer-events-none text-white/50 data-[state=ready]:text-purple-400 data-[state=refreshing]:text-purple-400"
     >
-      {{ pull.isRefreshing.value ? "Refreshing" : pull.progress.value >= 0.8 ? "Release" : "Pull to refresh" }}
+      <svg
+        class="w-full h-full group-data-[state=refreshing]:animate-spin"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      >
+        <path d="M12 3a9 9 0 1 0 9 9" />
+      </svg>
     </div>
 
     <div
+      ref="content"
       class="relative max-w-7xl mx-auto w-full px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+3rem)]"
-      :style="pull.progress.value && { transform: `translateY(${pull.progress.value * 64}px)` }"
-      :class="{ 'transition-transform duration-300': !pull.progress.value || pull.isRefreshing.value }"
     >
       <LibraryHeader />
 
@@ -115,7 +123,9 @@ const { play, playTestCart, openMenu } = useGameActions();
 const { receive, openImportMenu } = useImport();
 
 const root = ref(null);
-const pull = usePullToRefresh(root, refresh);
+const content = ref(null);
+const spinner = ref(null);
+usePullToRefresh({ scroller: root, content, spinner }, refresh);
 async function refresh() {
   const before = store.all.length;
   const isRead = (await store.rescan()) !== null;

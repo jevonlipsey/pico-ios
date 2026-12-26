@@ -74,7 +74,7 @@ const items = computed(() => {
       { label: "Paste text", run: () => emit("paste") },
       { label: "Share GIF", run: () => emit("gif") },
       { label: "Share screenshot", run: () => emit("screenshot") },
-      props.hasPage && { label: "Open its page", run: () => emit("page") },
+      props.hasPage && { label: "Open game page", run: () => emit("page") },
       back,
     ].filter(Boolean);
   }

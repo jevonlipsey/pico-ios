@@ -84,6 +84,14 @@ async function write() {
   }
 }
 
+/** "1 h 20 min" */
+export function duration(ms) {
+  const minutes = Math.floor(ms / 60000);
+  if (!minutes) return ms ? "under 1 min" : "0 min";
+  const hours = Math.floor(minutes / 60);
+  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ");
+}
+
 export const playTime = {
   /** Reads the file once. Needed before asking, not before adding. */
   load() {

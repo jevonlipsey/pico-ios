@@ -79,7 +79,7 @@ import { useNavigation } from "../composables/useNavigation";
 import { useToast } from "../composables/useToast";
 import { library } from "../library/library";
 import { nameFromFile } from "../library/names";
-import { playTime } from "../services/playTime";
+import { duration, playTime } from "../services/playTime";
 
 const root = ref(null);
 const loaded = ref(false);
@@ -91,13 +91,6 @@ const actions = useGameActions();
 const { confirm } = useDialogs();
 const { showToast } = useToast();
 useNavigation(root, { onBack: useGoBack() });
-
-function duration(ms) {
-  const minutes = Math.floor(ms / 60000);
-  if (!minutes) return ms ? "under 1 min" : "0 min";
-  const hours = Math.floor(minutes / 60);
-  return [hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ");
-}
 
 // seven of them fit next to each other on the smallest screen
 function short(ms) {

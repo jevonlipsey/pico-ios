@@ -10,7 +10,7 @@ const toast = (page, text) => expect(page.getByText(text)).toBeVisible();
 
 async function look(page, name) {
   await card(page, name).click({ button: "right" });
-  await page.getByRole("button", { name: "Look for an update" }).click();
+  await page.getByRole("button", { name: "Check updates" }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -46,16 +46,16 @@ test("says when a game is up to date, gone or cannot be checked", async ({ page 
 
   page.isOffline = true;
   await look(page, "Tiny Game");
-  await toast(page, "Could not check for an update");
+  await toast(page, "Could not check for updates");
 });
 
 test("gets the newer version next to the old one", async ({ page }) => {
   page.newest = "tiny-2";
   await look(page, "Tiny Game");
-  const dialog = page.getByRole("dialog", { name: "There is a newer version" });
-  await expect(dialog).toContainText("This one stays, with its saves, until you delete it.");
-  await expect(dialog).toContainText("carries over");
-  await dialog.getByRole("button", { name: "Get it" }).click();
+  const dialog = page.getByRole("dialog", { name: "Update available" });
+  await expect(dialog).toContainText("The current version and its save states are kept.");
+  await expect(dialog).toContainText("carry over");
+  await dialog.getByRole("button", { name: "Download" }).click();
 
   await expect(card(page, "Tiny Game")).toBeVisible();
   await expect(card(page, "Tiny Game, version 1")).toBeVisible();
