@@ -90,8 +90,8 @@
                 v-for="arm in ARMS"
                 :key="arm.bit"
                 :d="arm.path"
-                class="arm is-pressed"
-                :class="{ 'is-held': masks[pad.player] & arm.bit }"
+                class="arm"
+                :class="{ 'is-pressed': masks[pad.player] & arm.bit }"
               />
             </g>
           </svg>
@@ -603,13 +603,15 @@ defineExpose({ places, size });
   transition: none;
 }
 .control path {
-  transition: fill var(--fade), opacity var(--fade);
+  transition: fill var(--fade);
 }
-.control path.arm {
-  opacity: 0;
+.control path.arm:not(.is-pressed) {
+  fill: transparent;
+  stroke: transparent;
+  transition: fill var(--fade), stroke var(--fade);
 }
-.control path.is-held {
-  opacity: 1;
+.control path.is-held,
+.control path.is-pressed {
   transition: none;
 }
 /* the pixel look stays on whole pixels: it goes down instead of getting smaller */

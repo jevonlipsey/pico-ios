@@ -144,8 +144,7 @@
   animation: slide-from var(--move) 0.06s backwards;
 }
 .ghost.content-out {
-  position: absolute;
-  animation: slide-to var(--fade) both;
+  animation: go var(--fade) both;
 }
 
 /* ------------------------------------------- rewind slider, editor panel */

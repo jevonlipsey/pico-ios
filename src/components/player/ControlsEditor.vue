@@ -134,13 +134,13 @@ const both = (name) => [control(name), root.value?.querySelector(`[data-edit="${
 const everything = () => [...(root.value?.parentElement?.querySelectorAll("[data-control], [data-edit]") || [])];
 
 /** Picked up: a little larger and brighter. */
-function lift(name, isCarried) {
+function lift(name) {
   // what has to make room for it glides there
   const own = both(name);
   for (const el of everything()) if (!own.includes(el)) el.style.transition = "transform var(--move), scale var(--press)";
   for (const el of both(name)) {
-    // a finger is followed exactly, steps of a gamepad glide
-    el.style.transition = isCarried ? "transform var(--pop), scale var(--press)" : "scale var(--press)";
+    // it is followed exactly, also in the steps of a gamepad
+    el.style.transition = "scale var(--press)";
     el.style.translate = "";
     el.style.scale = "1.1";
     el.style.filter = "brightness(1.4)";
@@ -150,7 +150,7 @@ function lift(name, isCarried) {
 /** Back on the screen. What was pushed past an edge springs back. */
 function drop(name) {
   for (const el of both(name)) {
-    el.style.transition = "translate var(--press), scale var(--press), transform var(--pop)";
+    el.style.transition = "translate var(--press), scale var(--press)";
     el.style.translate = el.style.scale = el.style.filter = "";
   }
   haptics.impact();
@@ -192,7 +192,7 @@ let removeLayer = null;
 function carry(name) {
   putDown();
   selected.value = carried.value = name;
-  lift(name, true);
+  lift(name);
   removeLayer = inputManager.addLayer((event) => {
     if (event === "confirm" || event === "back") return putDown();
     const [dx, dy] = MOVES[event] || [0, 0];
