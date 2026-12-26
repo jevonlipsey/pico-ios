@@ -30,7 +30,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | Path | Role |
 | --- | --- |
 | `public/engine/` | `pico8.js` (the engine), `frame.js` (`window.P8`, everything that touches engine internals), `index.html` (the iframe) |
-| `src/engine/` | `launch.js` decides what a cart needs, `EngineSession.js` is one run of one game, `useGame.js` ties it to a view (saves, speed, lifecycle), `crt.js` is the screen effect |
+| `src/engine/` | `launch.js` decides what a cart needs, `EngineSession.js` is one run of one game, `useGame.js` ties it to a view (saves, speed, lifecycle), `Rewind.js` and `useRewind.js` go back in a running game, `crt.js` is the screen effect |
 | `src/cart/` | Reads and writes carts: PNG, both code compressions, P8SCII, `.p8` text. `inspect.js` finds title, author and `load()` calls. `webExport.js` finds games in web pages |
 | `src/library/` | `library.js` (files and metadata), `importer.js` (files, zips, exports), `parts.js` (which carts belong together), `versions.js` (when an import replaces a cart), `names.js` |
 | `src/saves/` | Save states, their file format, and the copy of `cartdata` |
@@ -61,6 +61,9 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - Button bits: left 1, right 2, up 4, down 8, O 16, X 32, pause 64.
 - Polling only runs while a gamepad is connected or a key is held.
 - Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
+
+### Rewind
+`Rewind.js` copies the used heap every half second (about 23 MB, 2 ms on an iPhone 15 Plus) and hands it to `rewindWorker.js`, which keeps 30 seconds as packed differences (`rewindHistory.js`). Two buffers take turns, about 50 MB in all. Never compare or pack on the main thread, that drops frames. While going back only small pictures are drawn on the engine's canvas, so the CRT effect and guests see them too; the heap changes once, in `goTo`. If copying or packing cannot keep up it turns `settings.rewind` off and says so.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.
