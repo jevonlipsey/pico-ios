@@ -60,14 +60,16 @@ const looksLikeStart = (id) => /title|main|menu|start|boot|intro/.test(stemOf(id
 
 /**
  * Groups carts into games: [{ main, parts }]. Carts often load each other in
- * a circle, so the start is the one that reaches the most others.
+ * a circle, so the start is the one that reaches the most others, unless it is
+ * known.
  */
-export function groupCarts(carts) {
+export function groupCarts(carts, isStart = () => false) {
   const reach = new Map(carts.map((c) => [c.id, allParts(c, carts)]));
   const loadedByOthers = new Set(carts.flatMap((c) => directParts(c, carts)));
 
   const order = [...carts].sort(
     (a, b) =>
+      isStart(b.id) - isStart(a.id) ||
       reach.get(b.id).length - reach.get(a.id).length ||
       loadedByOthers.has(a.id) - loadedByOthers.has(b.id) ||
       looksLikeStart(b.id) - looksLikeStart(a.id) ||

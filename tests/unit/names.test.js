@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { importName, isCartFile, legacyName, matchesSearch, nameFromFile } from "../../src/library/names";
+import {
+  importName,
+  isCartFile,
+  legacyName,
+  matchesSearch,
+  nameFromFile,
+  numbered,
+  pageName,
+} from "../../src/library/names";
 
 describe("nameFromFile", () => {
   it.each([
@@ -30,7 +38,26 @@ describe("importName", () => {
     ["image.png", "", "cart_abc123.p8.png"],
     ["A7F4C1D2-1111-2222-3333-444455556666.png", "", "cart_abc123.p8.png"],
     ["../../etc/x:y.p8.png", "", "x_y.p8.png"],
+    ["PNG image.png", "Low Knight", "low_knight.p8.png"],
+    ["PNG image 2.png", "", "cart_abc123.p8.png"],
+    ["PNG\u00a0image (3).png", "", "cart_abc123.p8.png"],
+    ["PNG-Bild.png", "", "cart_abc123.p8.png"],
+    ["Image PNG 2.png", "", "cart_abc123.p8.png"],
+    ["PNG画像.png", "", "cart_abc123.p8.png"],
+    ["png_fighter.p8.png", "Fighter", "png_fighter.p8.png"],
   ])("%s (%s) -> %s", (file, title, name) => expect(importName(file, title, "abc123")).toBe(name));
+});
+
+it.each([
+  ["https://wombart.itch.io/league-of-pico", "league-of-pico"],
+  ["https://example.com/games/Snake/index.html", "snake"],
+  ["https://example.com/", "example"],
+  ["https://example.com/a%20b.js", "a_20b"],
+])("names %s %s", (address, name) => expect(pageName(address)).toBe(name));
+
+it("numbers a second cart", () => {
+  expect(numbered("a/b.p8.png", 2)).toBe("a/b_2.p8.png");
+  expect(numbered("b.p8", 3)).toBe("b_3.p8");
 });
 
 it("only lists cart files", () => {

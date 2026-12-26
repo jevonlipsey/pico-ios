@@ -1,3 +1,4 @@
+import { CartError } from "../cart/rom";
 import { backup } from "../services/backup";
 import { parseLink } from "../services/deepLinks";
 import { isNative } from "../services/native";
@@ -12,7 +13,11 @@ const BBS_URL =
   // the last part tells the BBS to show "Play in Pocket8" buttons
   "https://www.lexaloffle.com/bbs/?cat=7#sub=2&mode=carts&orderby=featured&ios_player=pocket8";
 
+// free games made with PICO-8, the ones at the top play in the browser
+const ITCH_URL = "https://itch.io/games/free/made-with-pico-8";
+
 export const openBbs = () => window.open(BBS_URL, "_system");
+const openItch = () => window.open(ITCH_URL, "_system");
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -76,6 +81,54 @@ export function useImport() {
     }
   }
 
+  /** Gets the game of a web page if needed. Returns its id, or null after an error. */
+  async function addFromWeb(address) {
+    showToast("Getting game...", { duration: 60000 });
+    try {
+      const id = await library.addFromWeb(address);
+      showToast(library.find(id).name);
+      return id;
+    } catch (e) {
+      console.error("[import] could not get", address, e);
+      haptics.error();
+      if (e instanceof CartError) {
+        showToast("");
+        await alert({ title: "This game could not be added", message: e.message });
+      } else {
+        showToast("The game could not be downloaded");
+      }
+      return null;
+    }
+  }
+
+  /** What parseLink found: a BBS cart or a web page. */
+  const addFromLink = (link) => (link.bbsId ? addFromBbs(link.bbsId) : addFromWeb(link.web));
+
+  /** Text that was pasted or dropped. */
+  async function addFromText(found) {
+    const text = found?.trim() || "";
+    const link = parseLink(text);
+    if (link?.bbsId || link?.web) return addFromLink(link);
+    // "#snekburd", the way PICO-8 players write it
+    if (/^#[a-z0-9_]+(-\d+)?$/i.test(text)) return addFromBbs(text.slice(1));
+    if (text.startsWith("pico-8 cartridge")) {
+      return importFiles([{ name: "pasted.p8", bytes: new TextEncoder().encode(text) }]);
+    }
+    showToast("Copy a cart picture or a link to a game first");
+  }
+
+  /**
+   * Files and text that were dropped or pasted together. A link to a BBS cart
+   * next to its picture knows the real name, title and author.
+   */
+  async function receive(files, text = "") {
+    const link = parseLink(text.trim());
+    if (link?.bbsId && (await addFromBbs(link.bbsId))) return;
+    if (files.length) return importFiles(files);
+    // a failed download was reported already
+    if (!link?.bbsId && text.trim()) await addFromText(text);
+  }
+
   async function paste() {
     let found = {};
     try {
@@ -84,15 +137,7 @@ export function useImport() {
       console.warn("[import] clipboard", e);
     }
     if (found.files) return importFiles(found.files);
-    const text = found.text?.trim() || "";
-    const link = parseLink(text);
-    if (link?.bbsId) return addFromBbs(link.bbsId);
-    // "#snekburd", the way PICO-8 players write it
-    if (/^#[a-z0-9_]+(-\d+)?$/i.test(text)) return addFromBbs(text.slice(1));
-    if (text.startsWith("pico-8 cartridge")) {
-      return importFiles([{ name: "pasted.p8", bytes: new TextEncoder().encode(text) }]);
-    }
-    showToast("Copy a cart picture or a BBS link first");
+    return addFromText(found.text);
   }
 
   async function openImportMenu() {
@@ -101,8 +146,9 @@ export function useImport() {
       options: [
         { label: "From files", value: "files", hint: ".p8.png, .p8, .zip" },
         isNative && { label: "From photos", value: "photos" },
-        { label: "Paste", value: "paste", hint: "cart or BBS link" },
+        { label: "Paste", value: "paste", hint: "cart or game link" },
         { label: "Browse the BBS", value: "bbs" },
+        { label: "Browse itch.io", value: "itch" },
       ].filter(Boolean),
     });
     try {
@@ -110,11 +156,12 @@ export function useImport() {
       if (action === "photos") await importFiles(await picker.photos());
       if (action === "paste") await paste();
       if (action === "bbs") openBbs();
+      if (action === "itch") openItch();
     } catch (e) {
       console.error("[import] failed", e);
       showToast("These files could not be read");
     }
   }
 
-  return { importFiles, addFromBbs, openImportMenu };
+  return { importFiles, addFromBbs, addFromLink, receive, openImportMenu };
 }

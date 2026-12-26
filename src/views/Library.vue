@@ -97,6 +97,7 @@ import { useImport } from "../composables/useImport";
 import { useNavigation } from "../composables/useNavigation";
 import { usePullToRefresh } from "../composables/usePullToRefresh";
 import { useToast } from "../composables/useToast";
+import { parseLink } from "../services/deepLinks";
 import { readFiles } from "../services/picker";
 import { maybeAskForReview } from "../services/review";
 import { useLibraryStore } from "../stores/library";
@@ -108,7 +109,7 @@ const store = useLibraryStore();
 const sync = useSyncStore();
 const { showToast } = useToast();
 const { play, playTestCart, openMenu } = useGameActions();
-const { importFiles, openImportMenu } = useImport();
+const { receive, openImportMenu } = useImport();
 
 const root = ref(null);
 const pull = usePullToRefresh(root, refresh);
@@ -154,15 +155,28 @@ useNavigation(root, {
 // ------------------------------------------------------- drop and paste
 
 const isDropping = ref(false);
+// the data is gone once the event is over, so it is read before the files
 async function onDrop(e) {
   isDropping.value = false;
-  importFiles(await readFiles(e.dataTransfer.files));
+  const data = e.dataTransfer;
+  const link = linkIn(data);
+  receive(await readFiles(data.files), link);
 }
 async function onPaste(e) {
-  if (!e.clipboardData?.files.length) return;
+  const data = e.clipboardData;
+  if (!data) return;
+  const link = linkIn(data);
+  // pasting text into the search field stays what it is
+  if (!data.files.length && (e.target.closest?.("input") || !parseLink(link))) return;
   e.preventDefault();
-  importFiles(await readFiles(e.clipboardData.files));
+  receive(await readFiles(data.files), link);
 }
+/** A list of addresses has comments in it, plain text may be just one. */
+const linkIn = (data) =>
+  data
+    .getData("text/uri-list")
+    .split(/\r?\n/)
+    .find((line) => line && !line.startsWith("#")) || data.getData("text/plain");
 
 // this screen stays alive while a game runs, but forgets where it scrolled
 let scrollTop = 0;
