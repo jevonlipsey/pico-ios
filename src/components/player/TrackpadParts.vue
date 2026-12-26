@@ -112,7 +112,7 @@ const styleOf = ({ x, y, width, height }) => ({
 
 const padClass = computed(() => {
   if (props.skin === "pixel") return "";
-  if (props.skin === "classic") return ["rounded-3xl border bg-white/5", props.isTouched ? "border-white/40" : "border-white/10"];
+  if (props.skin === "classic") return ["rounded-3xl border bg-white/[0.07]", props.isTouched ? "border-white/50" : "border-white/15"];
   return ["rounded-3xl is-pad", skinClass(props.skin), { "is-on": props.isTouched }];
 });
 
