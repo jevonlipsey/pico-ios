@@ -356,6 +356,16 @@ function depart() {
   if (!stage.value) return;
   flight.depart(stage.value.parentElement, props.cart, cover.value, grab(game.session.value?.canvas));
 }
+/** The menu fades over the picture that flies home, which comes out from under it. */
+function uncover() {
+  const menu = root.value?.querySelector('[data-testid="pause-menu"]');
+  const ghost = leaveBehind(menu, "menu-closing");
+  if (!ghost) return;
+  // out of the way before the picture is far
+  Object.assign(ghost.style, { position: "fixed", zIndex: "61", animationDuration: "0.13s", animationTimingFunction: "ease-out" });
+  document.body.append(ghost);
+  menu.style.visibility = "hidden";
+}
 // also left by the back button of the browser, or a link
 onBeforeRouteLeave(() => {
   if (!isLeaving) depart();
@@ -397,6 +407,7 @@ function exit() {
   isLeaving = true;
   if (isRunning.value && !isTest.value) countSession(game.playedFor());
   depart();
+  uncover();
   game.leave();
   const { back } = window.history.state || {};
   if (back && !back.startsWith("/play")) router.back();
