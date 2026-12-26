@@ -17,6 +17,15 @@
       "tintColor": "#8e2de2",
       "versions": [
         {
+          "version": "2.1.0",
+          "buildVersion": "18",
+          "date": "2026-12-26",
+          "localizedDescription": "v2.1: Rewind, and controls that fit you.\n\n• Rewind up to 30 seconds, smoother fast forward\n• Trackpad for mouse games\n• 8 button styles\n• Move, resize or stretch the picture\n• Separate button layouts for portrait and landscape\n• Settings for one game, undo a load, play time\n• Add many games from a list of links\n• Fixed: turning the device could make the game too large",
+          "downloadURL": "https://github.com/jevonlipsey/pico-ios/releases/download/v2.1.0/pocket8.ipa",
+          "size": 5043400,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.0.1",
           "buildVersion": "17",
           "date": "2026-12-26",
