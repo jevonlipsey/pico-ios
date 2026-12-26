@@ -31,7 +31,7 @@ import { openReviewPage } from "../../services/review";
 import { share } from "../../services/share";
 import { maySupport, openSupportPage } from "../../services/support";
 import { useLibraryStore } from "../../stores/library";
-import { MIN_OPACITY, SHADERS, useSettingsStore } from "../../stores/settings";
+import { BUTTON_SKINS, MIN_OPACITY, SHADERS, useSettingsStore } from "../../stores/settings";
 import { useSyncStore } from "../../stores/sync";
 import KeyboardSettings from "./KeyboardSettings.vue";
 import SavedGames from "./SavedGames.vue";
@@ -118,6 +118,12 @@ const PAGES = {
           toggle("useJoystick", "Virtual joystick", "A stick instead of a D-pad"),
           toggle("swapButtons", "Swap O and X", "On screen and on gamepads"),
           slider("buttonOpacity", "Button opacity", MIN_OPACITY),
+          {
+            label: "Button look",
+            about: "How the on-screen buttons are drawn",
+            value: { classic: "Classic", glass: "Glass", pixel: "Pixel", outline: "Outline" }[settings.buttonSkin],
+            run: () => (settings.buttonSkin = BUTTON_SKINS[(BUTTON_SKINS.indexOf(settings.buttonSkin) + 1) % BUTTON_SKINS.length]),
+          },
           {
             label: "Move controls",
             about: settings.hideControls ? "The on-screen controls are hidden" : "Place and size them as you like",

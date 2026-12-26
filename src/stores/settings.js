@@ -43,6 +43,7 @@ const between = (min, max) => ({
 });
 
 export const SHADERS = ["off", "soft", "crt"];
+export const BUTTON_SKINS = ["classic", "glass", "pixel", "outline"];
 /** The lowest that the touch controls can still be found at. */
 export const MIN_OPACITY = 0.5;
 
@@ -55,6 +56,7 @@ export const useSettingsStore = defineStore("settings", () => {
   const muted = stored("pico_muted", false);
   const volume = stored("pico_volume", 1, between(0, 1));
   const buttonOpacity = stored("pico_button_opacity", 1, between(MIN_OPACITY, 1));
+  const buttonSkin = stored("pico_button_skin", "classic", oneOf(BUTTON_SKINS));
   // what a tap on the picture clicks in a mouse game, 1 left or 2 right, by cart id
   const tapButtons = stored("pico_tap_buttons", {});
   const mixAudio = stored("pico_mix_audio", false);
@@ -92,6 +94,7 @@ export const useSettingsStore = defineStore("settings", () => {
     muted,
     volume,
     buttonOpacity,
+    buttonSkin,
     tapButtons,
     mixAudio,
     autoResume,
