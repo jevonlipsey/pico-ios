@@ -4,6 +4,13 @@ import { inputManager } from "../input/InputManager";
 import { nextIn } from "../input/spatial";
 import { haptics } from "../utils/haptics";
 
+/** Clicks at once, and shows it like a finger would, see .press in style.css. */
+function press(el) {
+  el.setAttribute("data-pressed", "");
+  setTimeout(() => el.removeAttribute("data-pressed"), 90);
+  el.click();
+}
+
 /*
  * Gamepad and keyboard control for a screen or dialog.
  *
@@ -98,7 +105,7 @@ export function useNavigation(root, { onBack, on = {} } = {}) {
         );
       } else move(event);
     } else if (event === "confirm") {
-      if (current?.isConnected) current.click();
+      if (current?.isConnected) press(current);
       else focus(first());
     } else if (event === "back" && onBack) {
       onBack();

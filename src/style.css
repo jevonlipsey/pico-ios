@@ -7,7 +7,26 @@
     --color-oled-black: #000000;
 
     --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
-    --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+
+    /*
+     * How everything moves, always as `var(--move)`: the time and the curve in
+     * one. move is for things that change their place or size, pop for what
+     * appears (it goes a little too far), press for letting go of a button.
+     * fade is only for opacity and colors, out for what leaves.
+     */
+    --move: 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    --pop: 0.4s cubic-bezier(0.3, 1.35, 0.5, 1);
+    --press: 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+    --fade: 0.18s ease-out;
+    --out: 0.2s cubic-bezier(0.4, 0, 0.7, 0.2);
+  }
+  /* real springs, from iOS 17.2 on */
+  @supports (transition-timing-function: linear(0, 1)) {
+    :root {
+      --move: 0.427s linear(0, 0.042, 0.138, 0.253, 0.375, 0.486, 0.587, 0.674, 0.744, 0.803, 0.849, 0.886, 0.915, 0.936, 0.953, 0.966, 0.975, 0.982, 0.988, 0.991, 0.994, 0.996, 0.997, 0.998, 1);
+      --pop: 0.51s linear(0, 0.071, 0.236, 0.427, 0.614, 0.769, 0.891, 0.973, 1.025, 1.05, 1.059, 1.056, 1.047, 1.036, 1.025, 1.015, 1.008, 1.002, 0.999, 0.997, 0.997, 0.997, 0.997, 0.998, 1);
+      --press: 0.563s linear(0, 0.116, 0.372, 0.652, 0.886, 1.043, 1.123, 1.142, 1.122, 1.084, 1.045, 1.013, 0.992, 0.982, 0.98, 0.983, 0.989, 0.994, 0.999, 1.001, 1.003, 1.003, 1.002, 1.002, 1);
+    }
   }
 
   body {
@@ -32,12 +51,32 @@
 }
 
 @layer components {
+  /*
+   * Everything that can be pressed gives way at once, and springs back when let
+   * go. `scale` does not get in the way of `transform`. --give is how much is
+   * left of it: less for small things, more for wide ones.
+   */
+  .press {
+    transition: scale var(--press), background-color var(--fade), border-color var(--fade), color var(--fade), opacity var(--fade);
+  }
+  .press:active:not(:disabled),
+  .press[data-pressed] {
+    scale: var(--give, 0.95);
+    transition-duration: 0.06s, 0s, 0s, 0s, 0.18s;
+    transition-timing-function: ease-out;
+  }
+  .press-wide {
+    --give: 0.98;
+  }
+  .press-small {
+    --give: 0.88;
+  }
   /* things on a screen, buttons, and what lies on top of everything */
   .glass {
     @apply bg-white/5 border border-white/10;
   }
   .glass-button {
-    @apply bg-white/10 border border-white/10 transition-colors active:bg-white/20;
+    @apply press bg-white/10 border border-white/10 active:bg-white/20;
   }
   .glass-panel {
     @apply bg-neutral-900/80 border border-white/10 shadow-2xl backdrop-blur-xl;
@@ -178,7 +217,7 @@
   .dialog-button,
   .dialog-button-primary,
   .dialog-button-danger {
-    @apply px-5 py-2.5 rounded-xl font-bold text-sm transition-transform active:scale-95;
+    @apply press px-5 py-2.5 rounded-xl font-bold text-sm;
   }
   .dialog-button {
     @apply bg-white/10 text-white;

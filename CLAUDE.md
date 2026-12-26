@@ -38,6 +38,7 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 | `src/nearby/` | Playing together: `HostRoom`, `GuestSeat`, their messages, and `transport.js` (native on iOS, `tabs.js` in the browser) |
 | `src/input/` | `InputManager.js` (keyboard, gamepads and touch), `spatial.js` (what is next to the focused item), `layout.js` (touch control places), `TapMouse.js` (taps as mouse clicks) |
 | `src/services/` | Storage, BBS, games from the web (`web.js`), deep links, pickers, share, backup |
+| `src/motion/` | Springs, see Motion |
 | `src/composables/`, `src/components/`, `src/views/` | UI |
 | `ios/App/App/*Plugin.swift` | Native plugins, registered in `MainViewController`. `Shortcuts.swift` has the actions for Shortcuts and Siri, `ShortcutLinks.swift` what they open. Links and files arrive in `SceneDelegate`, which iOS 27 requires. `NearbySession.swift` has the networking, without Capacitor |
 | `ios/App/Pocket8Widget/` | The Home Screen widget with the last games. `SharedGames.swift` is in both targets, the app writes and the widget reads |
@@ -70,6 +71,14 @@ What is seen while going back are pictures: `reel.js` keeps 30 per second, 8 KB 
 `Tape.js` says how strong the look of a tape is, and `crt.js` draws it, also when the screen effect is off (`CrtScreen.vue` is only visible while something needs it). Fast forward gets to its speed in steps, in `frame.js` (`P8.rate`).
 
 Rewind and fast forward are shoulder buttons. `placeShoulders` in `input/layout.js` finds room for them around everything else, in the top corners if possible, so they never move another control or a layout someone made. They only take fingers that start exactly on them.
+
+### Motion
+- `style.css` has all timings: `transition: transform var(--move)` for changing place or size, `--pop` for what appears, `--press`, `--fade`, `--out` for what leaves. No other curves or durations. `.press` (with `press-wide`, `press-small`) is for everything that can be pressed.
+- `motion/spring.js` is for what follows a finger or has to keep its speed. It styles elements directly, once per frame, never through Vue.
+- Only `transform`, `scale`, `translate`, `opacity` and `clip-path` move. Things come from where they really are, and go back there.
+- Motion never holds up input: what is pressed happens at once, and the new screen or dialog has its input layer from the first frame. A new movement starts where the last one is.
+- While a game runs, nothing that is not touched moves. No blur over a running game.
+- `isCalm()` and the rule at the end of `style.css` are for Reduce Motion: things then fade or are just there.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.
