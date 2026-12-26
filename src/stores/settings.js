@@ -34,7 +34,17 @@ const readPlayers = (text) => {
   return players.length ? [...new Set(players)].sort() : null;
 };
 
+/** A number between these two. */
+const between = (min, max) => ({
+  read: (text) => {
+    const value = JSON.parse(text);
+    return typeof value === "number" ? Math.min(max, Math.max(min, value)) : null;
+  },
+});
+
 export const SHADERS = ["off", "soft", "crt"];
+/** The lowest that the touch controls can still be found at. */
+export const MIN_OPACITY = 0.5;
 
 export const useSettingsStore = defineStore("settings", () => {
   const swapButtons = stored("pico_swap_buttons", false);
@@ -43,6 +53,10 @@ export const useSettingsStore = defineStore("settings", () => {
   const hideControls = stored("pico_fullscreen", false);
   const keymap = stored("pico_keymap", { ...DEFAULT_KEYMAP }, { read: readKeymap });
   const muted = stored("pico_muted", false);
+  const volume = stored("pico_volume", 1, between(0, 1));
+  const buttonOpacity = stored("pico_button_opacity", 1, between(MIN_OPACITY, 1));
+  // what a tap on the picture clicks in a mouse game, 1 left or 2 right, by cart id
+  const tapButtons = stored("pico_tap_buttons", {});
   const mixAudio = stored("pico_mix_audio", false);
   const autoResume = stored("pico_auto_resume", false);
   const hideStarters = stored("pico_hide_starters", false);
@@ -76,6 +90,9 @@ export const useSettingsStore = defineStore("settings", () => {
     hideControls,
     keymap,
     muted,
+    volume,
+    buttonOpacity,
+    tapButtons,
     mixAudio,
     autoResume,
     hideStarters,
