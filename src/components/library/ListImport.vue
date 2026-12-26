@@ -1,7 +1,7 @@
 <template>
   <div
     ref="root"
-    class="fixed inset-0 z-[200] bg-screen touch-pan-y"
+    class="arrive fixed inset-0 z-[200] bg-screen touch-pan-y"
     role="dialog"
     aria-modal="true"
     aria-label="Add games from a list"
@@ -11,7 +11,7 @@
     >
       <header class="shrink-0 mb-3">
         <h1 class="font-pico text-white text-pico-lg">{{ heading }}</h1>
-        <div v-if="stage === 'choose'" class="flex items-center justify-between gap-2 mt-2">
+        <div v-if="stage === 'choose'" class="appear flex items-center justify-between gap-2 mt-2">
           <p class="text-sm text-white/50">{{ chosen.size }} of {{ links.length }}</p>
           <div class="flex gap-2">
             <button data-nav class="dialog-button" @click="selectAll">Select all</button>
@@ -20,21 +20,21 @@
         </div>
       </header>
 
-      <ul v-if="stage === 'choose'" class="flex-1 min-h-0 overflow-y-auto no-scrollbar touch-pan-y space-y-2 p-1.5">
+      <ul v-if="stage === 'choose'" class="stagger flex-1 min-h-0 overflow-y-auto no-scrollbar touch-pan-y space-y-2 p-1.5">
         <li v-for="link in links" :key="link.url">
           <button
             data-nav
             role="checkbox"
             :aria-checked="chosen.has(link.url)"
             :disabled="known.has(link.url)"
-            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl glass text-left active:bg-white/10 disabled:opacity-50"
+            class="press press-wide w-full flex items-center gap-3 px-3 py-2.5 rounded-xl glass text-left active:bg-white/10 disabled:opacity-50"
             @click="toggle(link.url)"
           >
             <span
-              class="w-6 h-6 shrink-0 rounded-md border flex items-center justify-center"
+              class="w-6 h-6 shrink-0 rounded-md border flex items-center justify-center transition-colors"
               :class="chosen.has(link.url) ? 'bg-purple-500 border-purple-500' : 'border-white/20'"
             >
-              <svg v-if="chosen.has(link.url)" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg v-if="chosen.has(link.url)" class="w-4 h-4" :class="{ 'check-pop': touched.has(link.url) }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
               </svg>
             </span>
@@ -47,18 +47,22 @@
         </li>
       </ul>
 
-      <div v-else-if="stage === 'run'" class="flex-1 min-h-0 flex flex-col justify-center gap-3 text-center" role="status">
+      <div v-else-if="stage === 'run'" class="appear flex-1 min-h-0 flex flex-col justify-center gap-3 text-center" role="status">
         <p class="text-white/50 text-sm">{{ Math.min(state.done + 1, state.total) }} of {{ state.total }}</p>
-        <p class="font-medium break-words line-clamp-2">{{ state.current?.title }}</p>
+        <p :key="state.current?.url" class="appear font-medium break-words line-clamp-2">{{ state.current?.title }}</p>
         <div class="h-2 rounded-full bg-white/10 overflow-hidden">
-          <div class="h-full bg-purple-500 transition-all" :style="{ width: `${(state.done / state.total) * 100}%` }"></div>
+          <div class="progress h-full bg-purple-500" :style="{ transform: `scaleX(${state.done / state.total})` }"></div>
         </div>
       </div>
 
-      <div v-else class="flex-1 min-h-0 overflow-y-auto no-scrollbar touch-pan-y p-1.5">
+      <div v-else class="appear flex-1 min-h-0 overflow-y-auto no-scrollbar touch-pan-y p-1.5">
+        <!-- all of it worked, or at least some -->
+        <svg v-if="state.added" class="check-pop w-9 h-9 mb-3 p-1.5 rounded-full bg-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+        </svg>
         <p class="font-medium">{{ summary }}</p>
         <p v-if="note" class="mt-1 text-sm text-white/50">{{ note }}</p>
-        <ul v-if="state.failed.length" class="mt-4 space-y-2">
+        <ul v-if="state.failed.length" class="stagger mt-4 space-y-2">
           <!-- can be focused, so a gamepad can scroll the list -->
           <li v-for="{ link, reason } in state.failed" :key="link.url" data-nav tabindex="0" class="px-3 py-2.5 rounded-xl glass">
             <span class="block font-medium text-sm break-words">{{ link.title }}</span>
@@ -113,7 +117,13 @@ const known = new Set(props.links.filter((l) => props.isKnown(l.url, l)).map((l)
 const chosen = reactive(new Set());
 const selectAll = () => props.links.forEach((l) => known.has(l.url) || chosen.add(l.url));
 selectAll();
-const toggle = (url) => (chosen.has(url) ? chosen.delete(url) : chosen.add(url));
+// only what is ticked by hand pops, not all of them at once
+const touched = reactive(new Set());
+
+const toggle = (url) => {
+  touched.add(url);
+  chosen.has(url) ? chosen.delete(url) : chosen.add(url);
+};
 
 let job = null;
 const state = shallowRef(null);
@@ -163,3 +173,19 @@ watch(stage, async () => {
 
 onUnmounted(() => job?.cancel());
 </script>
+
+<style>
+.progress {
+  transform-origin: left;
+  transition: transform var(--move);
+}
+.check-pop {
+  animation: check-pop var(--pop);
+}
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+</style>

@@ -4,7 +4,14 @@
     <ScreenHeader :title="current.title" :compact="!!game" :on-back="() => $emit('back')" />
     <KeyboardSettings v-if="page === 'input'" />
     <SavedGames v-else-if="page === 'saves'" :game="game" @load="load" />
-    <SettingsList v-else :groups="current.groups" :disabled="busy" :compact="!!game" />
+    <SettingsList
+      v-else
+      :key="page"
+      :groups="current.groups"
+      :depth="page === 'main' ? 0 : 1"
+      :disabled="busy"
+      :compact="!!game"
+    />
     <p v-if="page === 'main' && !game" class="text-center text-[10px] font-mono uppercase tracking-widest text-white/30">
       Pocket8 v{{ version }}
     </p>
