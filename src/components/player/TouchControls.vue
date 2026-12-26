@@ -404,8 +404,8 @@ function grab(point) {
   if (isIn(point, start, 4)) return { role: "start", player: players.value[0], bits: PAUSE };
   // exact hits first, because the controls of two players can be close
   for (const slop of [0, SLOP]) {
-    // only exact, and only for fingers that start there: a thumb that slides up does nothing
-    const shoulder = slop && props.shoulders.find((name) => isIn(point, places.value[name], 0));
+    // only for fingers that start there: a thumb that slides up does nothing
+    const shoulder = slop && props.shoulders.find((name) => isNearest(point, name));
     if (shoulder) return { role: "wind", name: shoulder };
     for (const { player, dpad: dpadName, buttons } of pads.value) {
       const dpad = places.value[dpadName];
@@ -424,6 +424,16 @@ function grab(point) {
     if (isBetween(point, ...buttons.map(({ name }) => places.value[name]))) return { role: "buttons", player, buttons };
   }
   return null;
+}
+
+/** How far it is from the edge of a control, 0 on it. */
+const distanceTo = (point, { x, y, width, height }) =>
+  Math.hypot(Math.max(0, Math.abs(point.x - x) - width / 2), Math.max(0, Math.abs(point.y - y) - height / 2));
+
+/** Shoulder buttons are flat, so a little around them counts, unless something else is closer. */
+function isNearest(point, name) {
+  const distance = distanceTo(point, places.value[name]);
+  return distance <= 10 && Object.entries(places.value).every(([other, place]) => other === name || distanceTo(point, place) > distance);
 }
 
 function isBetween(point, a, b) {

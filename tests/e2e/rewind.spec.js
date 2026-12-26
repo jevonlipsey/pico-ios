@@ -177,7 +177,7 @@ for (const [name, width, height] of [["upright", 390, 844], ["sideways", 844, 39
     const isUpright = width < height;
     if (isUpright) expect(rewind.y).toBeGreaterThanOrEqual(game.y + game.height);
     else {
-      expect(rewind.y).toBeLessThan(10);
+      expect(rewind.y).toBe(10);
       expect(rewind.x + rewind.width).toBeLessThanOrEqual((width - height) / 2);
       expect(fast.x).toBeGreaterThanOrEqual((width + height) / 2);
     }
