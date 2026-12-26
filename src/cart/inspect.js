@@ -62,6 +62,98 @@ function readReferences(code) {
   };
 }
 
+// comments, and strings, which may contain "--" or look like code
+const NOT_CODE = /--\[(=*)\[[\s\S]*?(?:\]\1\]|$)|(?:--|\/\/)[^\n]*|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\[(=*)\[[\s\S]*?(?:\]\3\]|$))/g;
+const STAT_34 = String.raw`\bstat\s*\(\s*34\s*\)`;
+const ALWAYS_USED = /^(_init|_update|_update60|_draw)$/;
+
+/** Is this the one-line "if (x) y" of PICO-8, which has no "end"? */
+function isShorthandIf(code, from) {
+  const open = /\s*\(/y;
+  open.lastIndex = from;
+  if (!open.test(code)) return false;
+  let end = open.lastIndex;
+  for (let depth = 1; depth && end < code.length; end++) {
+    if (code[end] === "(") depth++;
+    else if (code[end] === ")") depth--;
+  }
+  const rest = code.slice(end).split("\n", 1)[0].trim();
+  return !!rest && !/\bthen\b|^(and\b|or\b|[=~!<>+\-*/\\%^&|.])/.test(rest);
+}
+
+/** Where the functions are, and their names. */
+function readFunctions(code) {
+  const functions = [];
+  const open = [];
+  for (const { 0: word, index } of code.matchAll(/(?<![\w.:])(function|if|do|repeat|end|until)(?!\w)/g)) {
+    if (word === "end" || word === "until") {
+      const block = open.pop();
+      if (block) functions.push({ ...block, end: index });
+    } else if (word === "function") {
+      const after = /\s*([\w.:]+)\s*\(/y;
+      after.lastIndex = index + word.length;
+      // "name=function()" has it in front
+      const before = /([\w.]+)\s*=\s*$/.exec(code.slice(Math.max(0, index - 80), index));
+      const named = after.exec(code)?.[1] ?? before?.[1];
+      open.push({ name: named?.split(/[.:]/).pop(), start: before ? index - before[0].length : index });
+    } else if (word !== "if" || !isShorthandIf(code, index + word.length)) {
+      open.push({});
+    }
+  }
+  return functions.filter((block) => "start" in block);
+}
+
+/** Without the functions that nothing calls, for example left over ones. */
+function usedCode(code) {
+  const unused = readFunctions(code).filter(({ name, start, end }) => {
+    if (!name || ALWAYS_USED.test(name)) return false;
+    const outside = code.slice(0, start) + " " + code.slice(end);
+    // another definition of the same name is no use of it
+    return !new RegExp(String.raw`(?<!function\s+(?:\w+[.:])?)\b${name}\b`).test(outside);
+  });
+  // from the back, so the places before stay right
+  unused.sort((a, b) => b.start - a.start);
+  return unused.reduce((rest, { start, end }) => rest.slice(0, start) + " " + rest.slice(Math.max(start, end)), code);
+}
+
+/** stat(34) and the names it is kept in. */
+function mouseSources(code) {
+  const names = new Set();
+  for (const [, name] of code.matchAll(new RegExp(String.raw`(\w+)\s*=\s*${STAT_34}(?!\s*[=~!<>&])`, "g"))) {
+    names.add(name);
+  }
+  // x,y,b=stat(32),stat(33),stat(34)
+  for (const [, left, right] of code.matchAll(/([\w.]+(?:\s*,\s*[\w.]+)+)\s*=(?!=)([^\n;]*)/g)) {
+    const values = right.split(/,(?![^()]*\))/);
+    left.split(",").forEach((name, i) => {
+      if (new RegExp(`^\\s*${STAT_34}`).test(values[i] || "")) names.add(name.trim().split(".").pop());
+    });
+  }
+  const variables = [...names].map((name) => String.raw`(?<!\w)(?:\w+\.)*${name}(?![\w.(])`);
+  return `(?:${[STAT_34, ...variables].join("|")})`;
+}
+
+/**
+ * Which mouse button the cart wants: "right" if it only ever asks for that one,
+ * "left" if it reads the buttons at all, null if it does not. Comments and
+ * functions that nobody calls do not count.
+ */
+function readMouse(source) {
+  if (!/stat\s*\(\s*34/.test(source)) return null;
+  const code = usedCode(source.replace(NOT_CODE, (all, level, string) => (string ? '""' : " ")));
+  if (!new RegExp(STAT_34).test(code)) return null;
+  const value = mouseSources(code);
+  // 1 and 2 are the values, and also the bits
+  const tests = [
+    String.raw`${value}\s*(?:==|&)\s*([12])(?![\w.])`,
+    String.raw`(?<![\w.])([12])\s*(?:==|&)\s*${value}`,
+    String.raw`\bband\s*\(\s*${value}\s*,\s*([12])\s*\)`,
+    String.raw`\bband\s*\(\s*([12])\s*,\s*${value}`,
+  ];
+  const asked = new Set(tests.flatMap((test) => [...code.matchAll(new RegExp(test, "g"))].map((m) => m[1])));
+  return asked.has("2") && !asked.has("1") ? "right" : "left";
+}
+
 /** What the library wants to know about a cart. */
 export function inspectCart(cart) {
   let code;
@@ -75,5 +167,6 @@ export function inspectCart(cart) {
     ...readReferences(code),
     // carts opt in to mouse and keyboard with poke(0x5f2d, ...)
     devkit: /0x5f2d|24365/i.test(code),
+    mouse: readMouse(code),
   };
 }

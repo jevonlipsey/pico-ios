@@ -130,3 +130,59 @@ describe("inspectCart", () => {
     expect(info.prefixes).toContain("stage_");
   });
 });
+
+describe("which mouse button a cart wants", () => {
+  const mouse = (source) => inspectCart(readCart(makeCart(source))).mouse;
+
+  it("none without stat(34)", () => {
+    expect(mouse("poke(0x5f2d,1) x=stat(32)")).toBe(null);
+    expect(mouse("-- stat(34)==2\nprint('stat(34)==2')")).toBe(null);
+  });
+
+  it("right, however it is asked", () => {
+    for (const source of [
+      "if stat(34)==2 then end",
+      "if (2 == stat( 34 )) x=1",
+      "if(stat(34)&2>0) x=1",
+      "if(band(stat(34),2)>0) x=1",
+      "mb=stat(34) function _update() if mb==2 then end end",
+      "function _update() local b=stat(34) if band(b,2)>0 then end end",
+      "m={} mx,my,m.b=stat(32),stat(33),stat(34) if(m.b&2>0) x=1",
+      "m={b=stat(34)} if(m.b==2) x=1",
+    ]) {
+      expect(mouse(source), source).toBe("right");
+    }
+  });
+
+  it("left when it asks for that too, or when unsure", () => {
+    for (const source of [
+      "if stat(34)==1 then end if stat(34)==2 then end",
+      "if stat(34)==1 then end",
+      "if stat(34)>0 then end",
+      "b=stat(34) if b==3 then end if b==20 then end",
+      "if(stat(34)!=0) x=1",
+    ]) {
+      expect(mouse(source), source).toBe("left");
+    }
+  });
+
+  it("comments and functions that nobody calls do not count", () => {
+    const league = `
+      -- if is_left() then end
+      --[[ is_left() ]]
+      function is_left()
+        for i=1,2 do if (i>1) x=i end
+        if stat(34)==1 then return "end" end
+        return false
+      end
+      function is_right()
+        while (x>9) x-=1
+        if(stat(34)==2) then return true end
+      end
+      function _update() if is_right() then print("is_left()") end end`;
+    expect(mouse(league)).toBe("right");
+    expect(mouse(league.replace("-- if is_left() then end", "y=is_left()"))).toBe("left");
+    expect(mouse("local function unused() return stat(34) end")).toBe(null);
+    expect(mouse("t.click=function() return stat(34)==1 end if(stat(34)==2) x=1")).toBe("right");
+  });
+});
