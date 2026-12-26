@@ -38,8 +38,8 @@
           type="range"
           data-nav
           data-nav-step
-          min="0.6"
-          max="1.6"
+          :min="SCALES[0]"
+          :max="SCALES[1]"
           step="0.05"
           class="flex-1 accent-purple-500 h-8"
           aria-label="Size"
@@ -62,6 +62,7 @@
 import { onUnmounted, ref } from "vue";
 import { useNavigation } from "../../composables/useNavigation";
 import { inputManager } from "../../input/InputManager";
+import { SCALES } from "../../input/layout";
 import { useSettingsStore } from "../../stores/settings";
 
 const props = defineProps({
@@ -106,7 +107,7 @@ const change = (name, values) =>
 
 function resize(direction) {
   const scale = (props.moved[selected.value]?.scale ?? 1) + direction * 0.05;
-  change(selected.value, { scale: Math.min(1.6, Math.max(0.6, Math.round(scale * 100) / 100)) });
+  change(selected.value, { scale: Math.min(SCALES[1], Math.max(SCALES[0], Math.round(scale * 100) / 100)) });
 }
 
 // with a gamepad or keyboard: confirm picks a control up, and puts it down
