@@ -16,13 +16,6 @@ const actionButtons = ({ x, y, size }) => {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-/** Rewind and fast forward: far from everything else, but not where the screen is round. */
-const corners = (width, height, size, inset) => {
-  const place = { y: height - 4 - 21, width: size, height: 42 };
-  return { rewind: { x: inset + size / 2, ...place }, fast: { x: width - inset - size / 2, ...place } };
-};
-const CORNERS = ["rewind", "fast"];
-
 /** Middle and size of each control in pixels, before the player moved it. */
 function defaults(width, height, isPortrait) {
   const small = { width: 64, height: 44 };
@@ -36,7 +29,6 @@ function defaults(width, height, isPortrait) {
       ...actionButtons({ x: width - inset, y, size }),
       menu: { x: width / 2 - 44, y: low, ...small },
       start: { x: width / 2 + 44, y: low, ...small },
-      ...corners(width, height, 54, 14),
     };
   }
   const size = clamp(Math.min(height * 0.36, width * 0.2), 96, 180);
@@ -47,8 +39,6 @@ function defaults(width, height, isPortrait) {
     ...actionButtons({ x: width - inset, y, size }),
     menu: { x: inset, y: height - 26, ...small },
     start: { x: width - inset, y: height - 26, ...small },
-    // next to select and start
-    ...corners(width, height, clamp(inset - 32 - 4, 30, 42), 0),
   };
 }
 
@@ -74,43 +64,120 @@ function defaultsForAll(width, height, isPortrait, players) {
   return places;
 }
 
+// rewind and fast forward are like shoulder buttons: at the top, wide and flat
+const EDGE = 4; // to the edges of the area
+const APART = 10; // to other controls, and to the picture where it is beside them
+const LARGEST = { width: 132, height: 42 };
+/** Still easy to hit. Smaller only happens where nothing else fits. */
+const SMALLEST = { width: 64, height: 28 };
+const TINY = { width: 40, height: 24 };
+const STEP = 4;
+
+// touching exactly is apart, whatever the rounding
+const isApart = (a, b, gap) =>
+  Math.abs(a.x - b.x) > (a.width + b.width) / 2 + gap - 0.01 || Math.abs(a.y - b.y) > (a.height + b.height) / 2 + gap - 0.01;
+
+/** All sizes between two, the largest first. */
+function* sizes(from, to) {
+  const all = [];
+  for (let height = from.height; height >= to.height; height -= 2) {
+    // flat, or it does not look like one
+    for (let width = from.width; width >= Math.max(to.width, height * 1.6); width -= STEP) all.push({ width, height });
+  }
+  yield* all.sort((a, b) => b.width * b.height - a.width * a.height);
+}
+
+/**
+ * Finds room for the shoulder buttons `names`, without moving anything else.
+ * They mirror each other if both have to be placed.
+ */
+function placeShoulders(area, names, others, { picture, top = 0 }, isTiny = false) {
+  const { width, height } = area;
+  const start = top + EDGE;
+  const wanted = isTiny ? TINY : {
+    width: Math.round(clamp(width * 0.27, SMALLEST.width, LARGEST.width) / STEP) * STEP,
+    height: Math.round(clamp(width * 0.1, SMALLEST.height + 6, LARGEST.height) / 2) * 2,
+  };
+  const mirrored = (place) => ({ ...place, x: width - place.x });
+  // everything is thought of on the left side
+  const inTheWay = names.flatMap((name) => (name === "fast" ? others.map(mirrored) : others));
+  const pictures = picture ? names.map((name) => (name === "fast" ? mirrored(picture) : picture)) : [];
+  const fits = (place, gap) =>
+    inTheWay.every((other) => isApart(place, other, gap)) && pictures.every((other) => isApart(place, other, Math.min(gap, EDGE)));
+  const at = (size, left, y) => ({ x: left + size.width / 2, y: y + size.height / 2, ...size });
+
+  const inCorner = (gap) => {
+    for (const size of sizes(wanted, SMALLEST)) if (fits(at(size, EDGE, start), gap)) return at(size, EDGE, start);
+    return null;
+  };
+  /** The closest place to the corner on its side of the screen. */
+  const nearby = (smallest, gap) => {
+    let best = null;
+    // the closest one touches something at its left and at its top
+    const lefts = [EDGE, ...[...inTheWay, ...pictures].map((other) => other.x + other.width / 2 + gap)].sort((a, b) => a - b);
+    const tops = [start, ...[...inTheWay, ...pictures].map((other) => other.y + other.height / 2 + gap)].sort((a, b) => a - b);
+    for (const size of sizes(wanted, smallest)) {
+      for (const y of tops) {
+        if (y < start || y > height - size.height) continue;
+        for (const left of lefts) {
+          if (left < EDGE || left > width / 2 - size.width - EDGE) continue;
+          const cost = y - start + (left - EDGE) * 3 + (wanted.width - size.width) + (wanted.height - size.height) * 4;
+          if (best && cost >= best.cost) break;
+          const place = at(size, left, y);
+          if (fits(place, gap)) best = { ...place, cost };
+        }
+      }
+    }
+    return best;
+  };
+  const found = inCorner(APART) || inCorner(APART / 2) || nearby(SMALLEST, APART) || nearby(TINY, APART / 2) || nearby(TINY, 3);
+  if (!found) {
+    // both sides at once is asking for more than each alone
+    if (names.length > 1) return Object.assign({}, ...names.map((name) => placeShoulders(area, [name], others, { picture, top })));
+    // On top of the picture, like everything else is then. If the others only
+    // fill the sides, as little of it as possible.
+    if (picture) return placeShoulders(area, names, others, { top }, picture.x - picture.width / 2 > TINY.width);
+  }
+  const { x, y, ...size } = found || at(TINY, EDGE, start);
+  const place = { x, y, width: size.width, height: size.height };
+  return Object.fromEntries(names.map((name) => [name, name === "fast" ? mirrored(place) : place]));
+}
+
+/** Where the player moved it, and how large. */
+function applyMove(place, { x, y, scale = 1 } = {}, width, height) {
+  place.scale = clamp(scale, 0.6, 1.6);
+  place.width *= place.scale;
+  place.height *= place.scale;
+  if (Number.isFinite(x)) place.x = x * width;
+  if (Number.isFinite(y)) place.y = y * height;
+  place.x = clamp(place.x, place.width / 2, Math.max(place.width / 2, width - place.width / 2));
+  place.y = clamp(place.y, place.height / 2, Math.max(place.height / 2, height - place.height / 2));
+}
+
 /**
  * @param {Record<string, {x?: number, y?: number, scale?: number}>} moved
  * @param {number[]} players who plays on this screen, 0 to 7
- * @param {string[]} corners which of "rewind" and "fast" there are
+ * @param {string[]} shoulders which of "rewind" and "fast" there are
+ * @param {{ picture?: {x, y, width, height}, top?: number }} space where the
+ *   game is, by its middle, and how much of the top is not free
  * @returns {Record<string, {x, y, width, height, scale}>} in pixels, always
  *   completely inside the area
  */
-export function placeControls(width, height, isPortrait, moved = {}, players = [0], corners = []) {
+export function placeControls(width, height, isPortrait, moved = {}, players = [0], shoulders = [], space = {}) {
   const places = defaultsForAll(width, height, isPortrait, players);
-  for (const name of CORNERS) if (!corners.includes(name)) delete places[name];
-  for (const [name, place] of Object.entries(places)) {
-    const { x, y, scale = 1 } = moved[name] || {};
-    place.scale = clamp(scale, 0.6, 1.6);
-    place.width *= place.scale;
-    place.height *= place.scale;
-    if (Number.isFinite(x)) place.x = x * width;
-    if (Number.isFinite(y)) place.y = y * height;
-    place.x = clamp(place.x, place.width / 2, Math.max(place.width / 2, width - place.width / 2));
-    place.y = clamp(place.y, place.height / 2, Math.max(place.height / 2, height - place.height / 2));
-  }
-  // these are newer than some layouts, where something else may be in the corner
-  for (const name of corners) if (!moved[name]) giveWay(places, name);
-  return places;
-}
+  for (const [name, place] of Object.entries(places)) applyMove(place, moved[name], width, height);
 
-const overlap = (a, b) =>
-  Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2;
-
-/** Moves a control up until nothing is below it. It stays if there is no such place. */
-function giveWay(places, name) {
-  const { [name]: place, ...rest } = places;
-  const others = Object.values(rest);
-  for (let y = place.y; y >= place.height / 2; y -= 6) {
-    if (others.some((other) => overlap({ ...place, y }, other))) continue;
-    place.y = y;
-    return;
-  }
+  // these are newer than some layouts, so they take what is left
+  const isMoved = (name) => Number.isFinite(moved[name]?.x) && Number.isFinite(moved[name]?.y);
+  const others = Object.values(places);
+  const area = { width, height };
+  const own = shoulders.filter(isMoved);
+  const mine = own.length ? placeShoulders(area, own, [], space) : {};
+  for (const name of own) applyMove(mine[name], moved[name], width, height);
+  const rest = shoulders.filter((name) => !isMoved(name));
+  if (rest.length) Object.assign(mine, placeShoulders(area, rest, [...others, ...Object.values(mine)], space));
+  for (const name of rest) applyMove(mine[name], moved[name], width, height);
+  return Object.assign(places, mine);
 }
 
 /** Wide and low screens get the controls on top of the game, at the sides. */

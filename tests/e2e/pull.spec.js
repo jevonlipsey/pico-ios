@@ -42,6 +42,8 @@ test("pulling down looks for new games", async ({ page }) => {
   await touch("touchEnd");
   await expect(spinner).toHaveAttribute("data-state", "refreshing");
   await expect(page.locator("[data-game]")).toHaveCount(19);
+  // the message would cover the ring while it closes
+  await expect(page.getByText("1 new game")).toHaveCount(0);
   await expect(page.getByText("1 new game")).toBeVisible();
   await expect(spinner).toHaveAttribute("data-state", "idle");
   await expect.poll(top).toBe(atRest);

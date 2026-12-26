@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PicoButton } from "../../src/input/buttons";
 import { directionOf } from "../../src/input/direction";
 import { InputManager } from "../../src/input/InputManager";
-import { placeControls } from "../../src/input/layout";
+import { isPortraitLayout, placeControls } from "../../src/input/layout";
 
 const { LEFT, RIGHT, UP, DOWN, O, X, PAUSE } = PicoButton;
 
@@ -247,32 +247,99 @@ describe("directionOf", () => {
 });
 
 describe("places of the touch controls", () => {
-  const CORNERS = ["rewind", "fast"];
+  const SHOULDERS = ["rewind", "fast"];
+  /** The areas of the player on real screens, like usePlayLayout makes them. */
+  const screen = (width, height, { top = 0, bottom = 0, side = 0 } = {}) => {
+    const isPortrait = isPortraitLayout(width, height);
+    const game = Math.min(width, height);
+    const [left, start] = isPortrait ? [0, Math.max(top, 30) + game] : [Math.max(side, 12), 0];
+    const end = isPortrait ? Math.max(bottom, 12) : bottom;
+    const y = isPortrait ? start - game / 2 : height / 2;
+    return {
+      area: [width - 2 * left, height - start - end, isPortrait],
+      space: { picture: { x: width / 2 - left, y: y - start, width: game, height: game }, top: Math.max(0, top - start) },
+    };
+  };
+  const phone = { top: 59, bottom: 34 };
+  const sideways = { bottom: 21, side: 59 };
+  const tablet = { top: 24, bottom: 20 };
+  const SCREENS = [
+    ["iPhone SE", 375, 667, { top: 20 }],
+    ["iPhone SE sideways", 667, 375],
+    ["iPhone", 393, 852, phone],
+    ["iPhone sideways", 852, 393, sideways],
+    ["Pro Max", 440, 956, phone],
+    ["Pro Max sideways", 956, 440, sideways],
+    ["iPad mini", 744, 1133, tablet],
+    ["iPad mini sideways", 1133, 744, tablet],
+    ["old iPad", 768, 1024, { top: 20 }],
+    ["old iPad sideways", 1024, 768, { top: 20 }],
+    ["large iPad", 1032, 1376, tablet],
+    ["large iPad sideways", 1376, 1032, tablet],
+    ["a third of an iPad", 375, 1032, tablet],
+    ["half of an iPad", 590, 820, tablet],
+  ];
 
-  it.each([
-    [393, 340, true],
-    [734, 372, false],
-    [1156, 800, false],
-  ])("rewind and fast forward are in the corners of a %i x %i screen", (width, height, isPortrait) => {
-    const { rewind, fast, ...others } = placeControls(width, height, isPortrait, {}, [0], CORNERS);
-    expect(rewind.x).toBeLessThan(width * 0.12);
-    expect(rewind.y).toBeGreaterThan(height * 0.85);
-    expect(fast.x).toBeCloseTo(width - rewind.x);
+  it.each(SCREENS)("rewind and fast forward are shoulder buttons: %s", (_, width, height, insets) => {
+    const { area, space } = screen(width, height, insets);
+    const { rewind, fast, ...others } = placeControls(...area, {}, [0], SHOULDERS, space);
+    expect(rewind.x - rewind.width / 2).toBeLessThanOrEqual(8);
+    expect(rewind.y - rewind.height / 2 - space.top).toBeLessThanOrEqual(8);
+    expect(rewind.width / rewind.height).toBeGreaterThan(1.8);
+    expect(rewind.width).toBeGreaterThanOrEqual(64);
+    expect(rewind.height).toBeGreaterThanOrEqual(28);
+    // mirrored
+    expect(fast).toEqual({ ...rewind, x: area[0] - rewind.x });
+    for (const shoulder of [rewind, fast]) {
+      expect(overlaps(shoulder, space.picture)).toBe(false);
+      for (const other of Object.values(others)) expect(overlaps(shoulder, other)).toBe(false);
+    }
     // nothing else moved because of them
-    expect(others).toEqual(placeControls(width, height, isPortrait));
+    expect(others).toEqual(placeControls(...area));
   });
 
-  it("they give way to what was moved into the corner before there was one", () => {
-    const moved = { menu: { x: 0.1, y: 0.95 }, lower: { x: 0.9, y: 0.85, scale: 1.4 } };
-    const places = placeControls(393, 340, true, moved, [0], CORNERS);
-    const { rewind, fast, ...others } = places;
-    expect(others).toEqual(placeControls(393, 340, true, moved));
-    for (const corner of [rewind, fast]) {
-      for (const other of Object.values(others)) expect(overlaps(corner, other)).toBe(false);
+  it("they stay clear of everything with up to 4 players too", () => {
+    for (const [name, width, height, insets] of SCREENS) {
+      const { area, space } = screen(width, height, insets);
+      for (const players of [[0, 1], [0, 1, 2], [0, 1, 2, 3]]) {
+        const { rewind, fast, ...others } = placeControls(...area, {}, players, SHOULDERS, space);
+        for (const shoulder of [rewind, fast]) {
+          const where = `${name}, ${players.length} players`;
+          expect(shoulder === rewind, where).toBe(shoulder.x < area[0] / 2);
+          expect(Math.min(shoulder.width / 1.5, shoulder.height), where).toBeGreaterThanOrEqual(24);
+          // three D-pads fill the sides of the smallest phone, so there it covers a little of the corner
+          const isFull = where === "iPhone SE sideways, 3 players";
+          const game = isFull ? { ...space.picture, width: space.picture.width - 40 } : space.picture;
+          expect(overlaps(shoulder, game), where).toBe(false);
+          for (const other of Object.values(others)) expect(overlaps(shoulder, other), where).toBe(false);
+        }
+        expect(others).toEqual(placeControls(...area, {}, players));
+      }
     }
-    // unless the player put them there
-    const mine = placeControls(393, 340, true, { ...moved, rewind: { x: 0.1, y: 0.95 } }, [0], CORNERS);
-    expect(overlaps(mine.rewind, mine.menu)).toBe(true);
+  });
+
+  it("where the game takes the whole width, only it is below them", () => {
+    const { area, space } = screen(795, 820, tablet);
+    const { rewind, fast, ...others } = placeControls(...area, {}, [0], SHOULDERS, space);
+    expect(rewind.x).toBeLessThan(80);
+    expect(fast.x).toBeCloseTo(area[0] - rewind.x);
+    for (const other of Object.values(others)) expect(overlaps(rewind, other)).toBe(false);
+  });
+
+  it("they give way to what was moved there before there were any", () => {
+    const { area, space } = screen(393, 852, phone);
+    const moved = { menu: { x: 0.1, y: 0.06 }, lower: { x: 0.9, y: 0.1, scale: 1.2 } };
+    const { rewind, fast, ...others } = placeControls(...area, moved, [0], SHOULDERS, space);
+    expect(others).toEqual(placeControls(...area, moved));
+    for (const shoulder of [rewind, fast]) {
+      for (const other of Object.values(others)) expect(overlaps(shoulder, other)).toBe(false);
+    }
+    // unless the player put them there, and then nothing else moves them
+    const mine = { rewind: { x: 0.3, y: 0.5, scale: 1.2 } };
+    const alone = placeControls(...area, mine, [0], SHOULDERS, space);
+    expect(alone.rewind.x).toBeCloseTo(0.3 * area[0]);
+    expect(placeControls(...area, { ...mine, dpad: { x: 0.3, y: 0.5 } }, [0], SHOULDERS, space).rewind).toEqual(alone.rewind);
+    expect(alone.fast).toEqual(placeControls(...area, {}, [0], SHOULDERS, space).fast);
   });
 
   const overlaps = (a, b) =>
@@ -285,9 +352,9 @@ describe("places of the touch controls", () => {
     [1180, 820, false],
   ])("do not overlap or leave a %i x %i screen, for up to 4 players", (width, height, isPortrait) => {
     const all = [[0], [0, 1], [1, 3, 5], [0, 1, 2, 3]].flatMap((players) => [[players, []], [players, ["rewind", "fast"]]]);
-    for (const [players, corners] of all) {
-      const places = Object.values(placeControls(width, height, isPortrait, {}, players, corners));
-      expect(places).toHaveLength(players.length * 3 + 2 + corners.length);
+    for (const [players, shoulders] of all) {
+      const places = Object.values(placeControls(width, height, isPortrait, {}, players, shoulders));
+      expect(places).toHaveLength(players.length * 3 + 2 + shoulders.length);
       places.forEach((place, i) => {
         expect(place.x - place.width / 2).toBeGreaterThanOrEqual(-0.1);
         expect(place.y + place.height / 2).toBeLessThanOrEqual(height + 0.1);

@@ -63,7 +63,13 @@ In the dev console, `openLink("pocket8://play?id=...")` acts like a deep link.
 - Transitions between screens must not use `mode="out-in"`: the new screen would miss input meanwhile.
 
 ### Rewind
-`Rewind.js` copies the used heap every half second (about 23 MB, 2 ms on an iPhone 15 Plus) and hands it to `rewindWorker.js`, which keeps 30 seconds as packed differences (`rewindHistory.js`). Two buffers take turns, about 50 MB in all. Never compare or pack on the main thread, that drops frames. While going back only small pictures are drawn on the engine's canvas, so the CRT effect and guests see them too; the heap changes once, in `goTo`. If copying or packing cannot keep up it turns `settings.rewind` off and says so.
+`Rewind.js` copies the used heap every half second (about 23 MB, 2 ms on an iPhone 15 Plus) and hands it to `rewindWorker.js`, which keeps 30 seconds as packed differences (`rewindHistory.js`). Two buffers take turns, about 50 MB in all. Never compare or pack on the main thread, that drops frames. If copying or packing cannot keep up it turns `settings.rewind` off and says so.
+
+What is seen while going back are pictures: `reel.js` keeps 30 per second, 8 KB each, read from the engine's own pixels (`P8.pixels`) and never from the GPU, which would wait for it. They are drawn on the engine's canvas, so the screen effect and guests see them too. The heap changes once, when it is released (`goTo`), and the tape glides to the closest moment before that. `useRewind.js` is holding, the slider and their speeds. All times are milliseconds of play, pauses do not count.
+
+`Tape.js` says how strong the look of a tape is, and `crt.js` draws it, also when the screen effect is off (`CrtScreen.vue` is only visible while something needs it). Fast forward gets to its speed in steps, in `frame.js` (`P8.rate`).
+
+Rewind and fast forward are shoulder buttons. `placeShoulders` in `input/layout.js` finds room for them around everything else, in the top corners if possible, so they never move another control or a layout someone made. They only take fingers that start exactly on them.
 
 ### Settings
 `components/ui/SettingsPage.vue` defines all of them, for the screens at `/settings/<page>` and for `components/player/GameSettings.vue`, which shows the same pages over a paused game. A new setting goes there. What would leave the game or delete things is left out when `game` is set. A game can have its own controls and screen effect (`GAME_SETTINGS` in `stores/settings.js`): read and write these through `settings.forGame(cart)` wherever a game is on screen.

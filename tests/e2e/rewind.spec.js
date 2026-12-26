@@ -99,7 +99,7 @@ test("holding goes back smoothly, faster and faster, and goes on without a jump"
   expect(next - rest).toBeLessThanOrEqual(5);
 });
 
-test("the buttons in the corners work while they are held", async ({ page }) => {
+test("the shoulder buttons work while they are held", async ({ page }) => {
   await start(page);
   await playTo(page, 300);
   const from = await count(page);
@@ -156,13 +156,54 @@ test("a short touch does nothing, and a thumb that slides over it neither", asyn
   await isPlaying(page);
   await playTo(page, before + 10);
 
-  await page.mouse.move(...(await middle(control(page, "dpad"))));
-  await page.mouse.down();
-  await page.mouse.move(x, y, { steps: 5 });
-  await page.waitForTimeout(300);
-  await expect(label(page)).toHaveCount(0);
-  await page.mouse.up();
+  for (const [from, to] of [["dpad", "rewind"], ["upper", "fast"]]) {
+    await page.mouse.move(...(await middle(control(page, from))));
+    await page.mouse.down();
+    await page.mouse.move(...(await middle(control(page, to))), { steps: 5 });
+    await page.waitForTimeout(300);
+    await expect(label(page)).toHaveCount(0);
+    expect(await engine(page, (w) => w.P8.rate)).toBe(1);
+    await page.mouse.up();
+  }
 });
+
+for (const [name, width, height] of [["upright", 390, 844], ["sideways", 844, 390]]) {
+  test(`they are in the top corners beside the game, and go back there: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await start(page);
+    const box = (what) => control(page, what).boundingBox();
+    const game = await page.locator("iframe").boundingBox();
+    const [rewind, fast, dpad, o] = [await box("rewind"), await box("fast"), await box("dpad"), await box("upper")];
+    const isUpright = width < height;
+    if (isUpright) expect(rewind.y).toBeGreaterThanOrEqual(game.y + game.height);
+    else {
+      expect(rewind.y).toBeLessThan(10);
+      expect(rewind.x + rewind.width).toBeLessThanOrEqual((width - height) / 2);
+      expect(fast.x).toBeGreaterThanOrEqual((width + height) / 2);
+    }
+    expect(rewind.y + rewind.height).toBeLessThanOrEqual(dpad.y);
+    expect(fast.y + fast.height).toBeLessThanOrEqual(o.y);
+    expect(rewind.x).toBeCloseTo(width - fast.x - fast.width, -0.5);
+    expect(rewind.width).toBeGreaterThan(rewind.height * 1.8);
+
+    // moved and resized like the others, and nothing else moves with it
+    await page.keyboard.press("Escape");
+    await button(page, "Settings").click();
+    await page.getByRole("button", { name: /^Controls/ }).click();
+    await page.getByRole("button", { name: /Move controls/ }).click();
+    await page.locator('[data-edit="rewind"]').hover();
+    await page.mouse.down();
+    await page.mouse.move(rewind.x + rewind.width / 2 + 60, rewind.y + rewind.height / 2 + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.getByRole("slider").fill("0.7");
+    const moved = await box("rewind");
+    expect(moved.x).toBeGreaterThan(rewind.x + 40);
+    expect(moved.width).toBeLessThan(rewind.width * 0.8);
+    expect([await box("dpad"), await box("fast")]).toEqual([dpad, fast]);
+    await button(page, "Reset").click();
+    await expect.poll(() => box("rewind")).toEqual(rewind);
+  });
+}
 
 for (const look of ["off", "soft", "crt"]) {
   test(`the tape is there while rewinding, and gone after: ${look}`, async ({ page }) => {
@@ -234,6 +275,21 @@ test("the slider reaches now and the oldest moment", async ({ page }) => {
   await expect(panel.getByText(/^[2-9]\.\d seconds back$/)).toBeVisible();
   await button(page, "Play from here").click();
   await wentBack(page, from, 60);
+});
+
+test("they make room again when the size of the window changes", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("pico_touch_players", "[0,1]"));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await start(page);
+  const both = async () => [await control(page, "rewind").boundingBox(), await control(page, "fast").boundingBox()];
+  const [rewind, fast] = await both();
+  expect(rewind.x + rewind.width).toBeLessThanOrEqual(227);
+  expect(fast.x).toBeGreaterThanOrEqual(617);
+  // here the game takes the whole width
+  await page.setViewportSize({ width: 980, height: 1030 });
+  await expect.poll(async () => (await both())[0].y).toBeLessThan(80);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(both).toEqual([rewind, fast]);
 });
 
 test("it can be turned off", async ({ page }) => {

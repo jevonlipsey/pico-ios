@@ -78,7 +78,8 @@
         :is-editing="isEditing"
         :moved="moved"
         :players="settings.touchPlayers"
-        :corners="corners"
+        :shoulders="shoulders"
+        :picture="stage"
         @menu="openMenu"
         @rewind="holdRewind"
         @fast="fastHeld = $event"
@@ -453,7 +454,7 @@ const openPage = () => window.open(page.value, "_system");
 
 // ------------------------------------------------------------------ rewind
 
-const corners = computed(() => (settings.rewind ? ["rewind", "fast"] : ["fast"]));
+const shoulders = computed(() => (settings.rewind ? ["rewind", "fast"] : ["fast"]));
 
 function holdRewind(isHeld) {
   if (!isHeld) return rewind.release();

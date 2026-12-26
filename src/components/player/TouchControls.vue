@@ -15,6 +15,8 @@
     @pointercancel="onUp"
     @touchstart.prevent
   >
+    <!-- as high as what the system has at the top -->
+    <i ref="notch" class="absolute top-0 w-px h-[env(safe-area-inset-top)] invisible"></i>
     <template v-if="places">
       <template v-for="pad in pads" :key="pad.player">
         <!-- directions -->
@@ -141,9 +143,9 @@
 
       <!-- rewind and fast forward, while they are held -->
       <div
-        v-for="name in corners"
+        v-for="name in shoulders"
         :key="name"
-        class="control rounded-xl border"
+        class="control border"
         :class="[windClass(wound[name]), { 'is-pressed': wound[name] }]"
         :style="windStyle(name)"
         :data-control="name"
@@ -194,7 +196,7 @@ import {
   skinClass,
   WIND_GLYPHS,
 } from "./buttonSkins";
-import { PIXEL_PILL, pixelButton, pixelDpad, pixelKey, pixelStick } from "./pixelArt";
+import { PIXEL_PILL, pixelButton, pixelDpad, pixelShoulder, pixelStick } from "./pixelArt";
 
 const props = defineProps({
   isPortrait: Boolean,
@@ -204,7 +206,9 @@ const props = defineProps({
   // who plays on this screen, 0 to 7
   players: { type: Array, default: () => [0] },
   // which of "rewind" and "fast" there are, besides the buttons of PICO-8
-  corners: { type: Array, default: () => [] },
+  shoulders: { type: Array, default: () => [] },
+  // the element with the game, which those must not cover
+  picture: { type: Object, default: null },
   // the cart, which may have settings of its own
   game: { type: String, default: "" },
 });
@@ -237,6 +241,9 @@ const face = (classic, isPressed) =>
   skin.value === "classic" ? classic : [skinClass(skin.value), { "is-pressed": isPressed }];
 const area = ref(null);
 const size = reactive({ width: 0, height: 0 });
+const notch = ref(null);
+// what is free besides the other controls, see layout.js
+const space = reactive({ picture: null, top: 0 });
 const masks = reactive(new Array(8).fill(0));
 const sticks = reactive(Array.from({ length: 8 }, () => ({ x: 0, y: 0 })));
 const held = ref("");
@@ -260,7 +267,7 @@ const pads = computed(() =>
   })),
 );
 const places = computed(() =>
-  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.corners) : null,
+  size.width ? placeControls(size.width, size.height, props.isPortrait, props.moved, players.value, props.shoulders, space) : null,
 );
 const styleOf = (name) => {
   const { x, y, width, height } = places.value[name];
@@ -327,7 +334,7 @@ const windClass = (isPressed) => {
 /** Whole pixels, with as many on each side of the arrows. */
 const windSize = (name) => {
   const { width: w, height: h } = places.value[name];
-  const pixel = Math.max(1, Math.round((h * 0.33) / 7));
+  const pixel = Math.max(h < 22 ? 1 : 2, Math.round((h * 0.36) / 7));
   const [x, y] = [Math.round((w - 9 * pixel) / 2), Math.round((h - 7 * pixel) / 2)];
   const [width, height] = [9 * pixel + 2 * x, 7 * pixel + 2 * y];
   return { width, height, pixel, box: `${-x / pixel} ${-y / pixel} ${width / pixel} ${height / pixel}` };
@@ -338,15 +345,17 @@ const windStyle = (name) => {
   return {
     width: `${width}px`,
     height: `${height}px`,
+    // round where the edge of a gamepad would be
+    borderRadius: (name === "fast" ? [10, height * 0.62, 14, 8] : [height * 0.62, 10, 8, 14]).map((r) => `${r}px`).join(" "),
     transform: `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y - height / 2)}px, 0)`,
   };
 };
 const keyArt = computed(() => {
   const made = {};
   if (skin.value !== "pixel" || !places.value) return made;
-  for (const name of props.corners) {
+  for (const name of props.shoulders) {
     const { width, height } = windSize(name);
-    made[name] = pixelKey(width, height, 2);
+    made[name] = pixelShoulder(width, height, 2, name === "fast");
   }
   return made;
 });
@@ -395,6 +404,9 @@ function grab(point) {
   if (isIn(point, start, 4)) return { role: "start", player: players.value[0], bits: PAUSE };
   // exact hits first, because the controls of two players can be close
   for (const slop of [0, SLOP]) {
+    // only exact, and only for fingers that start there: a thumb that slides up does nothing
+    const shoulder = slop && props.shoulders.find((name) => isIn(point, places.value[name], 0));
+    if (shoulder) return { role: "wind", name: shoulder };
     for (const { player, dpad: dpadName, buttons } of pads.value) {
       const dpad = places.value[dpadName];
       const isFree = ![...fingers.values()].some((f) => f.role === "dpad" && f.player === player);
@@ -407,9 +419,6 @@ function grab(point) {
       if (buttons.some(({ name }) => isIn(point, places.value[name], slop))) return { role: "buttons", player, buttons };
     }
   }
-  // only exact, and only what nothing else wants: these are easy to hit by accident
-  const corner = props.corners.find((name) => isIn(point, places.value[name], 0));
-  if (corner) return { role: "wind", name: corner };
   // between the two, from where a thumb may roll onto one of them
   for (const { player, buttons } of pads.value) {
     if (isBetween(point, ...buttons.map(({ name }) => places.value[name]))) return { role: "buttons", player, buttons };
@@ -510,6 +519,12 @@ watch(players, releaseAll);
 const measure = () => {
   size.width = area.value.clientWidth;
   size.height = area.value.clientHeight;
+  const { left, top } = area.value.getBoundingClientRect();
+  const picture = props.picture?.getBoundingClientRect();
+  space.picture = picture?.width
+    ? { x: picture.x + picture.width / 2 - left, y: picture.y + picture.height / 2 - top, width: picture.width, height: picture.height }
+    : null;
+  space.top = Math.max(0, notch.value.offsetHeight - top);
   releaseAll();
 };
 let observer;
@@ -517,6 +532,15 @@ onMounted(() => {
   measure();
   observer = new ResizeObserver(measure);
   observer.observe(area.value);
+  // it is not there yet when the controls are first
+  watch(
+    () => props.picture,
+    (now, before) => {
+      if (before) observer.unobserve(before);
+      if (now) observer.observe(now);
+    },
+    { immediate: true },
+  );
 });
 onUnmounted(() => {
   observer.disconnect();

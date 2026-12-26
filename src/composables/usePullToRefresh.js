@@ -25,9 +25,11 @@ export const resist = (distance, height) => (1 - 1 / ((Math.max(0, distance) * 0
  * @param {{ scroller, content, spinner }} elements refs. the spinner is a ring
  *   in the gap above the content. The pull draws it, and it is closed once
  *   letting go refreshes: --part is how much of it there is
- * @param {() => Promise<void>} refresh
+ * @param {() => Promise<string>} refresh resolves with what to tell
+ * @param {(message: string) => void} tell called once the ring has closed, a
+ *   message would cover it
  */
-export function usePullToRefresh({ scroller, content, spinner }, refresh) {
+export function usePullToRefresh({ scroller, content, spinner }, refresh, tell) {
   // idle, pulling, ready (letting go refreshes), refreshing or done. not reactive,
   // the spinner has it as data-state for its classes
   let state = "idle";
@@ -90,10 +92,11 @@ export function usePullToRefresh({ scroller, content, spinner }, refresh) {
     state = "refreshing";
     moveTo(ENOUGH);
     try {
-      await Promise.all([refresh(), wait(AT_LEAST)]);
+      const [message] = await Promise.all([refresh(), wait(AT_LEAST)]);
       state = "done";
       moveTo(ENOUGH);
       await wait(CLOSED);
+      tell(message);
     } finally {
       state = "idle";
       moveTo(0);

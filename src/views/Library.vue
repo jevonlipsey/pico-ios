@@ -126,17 +126,18 @@ const { receive, openImportMenu } = useImport();
 const root = ref(null);
 const content = ref(null);
 const spinner = ref(null);
-usePullToRefresh({ scroller: root, content, spinner }, refresh);
+usePullToRefresh({ scroller: root, content, spinner }, refresh, showToast);
+/** @returns {Promise<string>} what came of it */
 async function refresh() {
   const before = store.all.length;
   const isRead = (await store.rescan()) !== null;
   if (sync.folder) await sync.run();
   const change = store.all.length - before;
   const games = `game${Math.abs(change) === 1 ? "" : "s"}`;
-  if (!isRead) showToast("Your library could not be read");
-  else if (sync.folder && sync.problem) showToast(sync.problem);
-  else if (change) showToast(change > 0 ? `${change} new ${games}` : `${-change} ${games} removed`);
-  else showToast("Everything is up to date");
+  if (!isRead) return "Your library could not be read";
+  if (sync.folder && sync.problem) return sync.problem;
+  if (change) return change > 0 ? `${change} new ${games}` : `${-change} ${games} removed`;
+  return "Everything is up to date";
 }
 
 const groups = computed(() =>

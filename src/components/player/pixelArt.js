@@ -89,10 +89,24 @@ const capsule = (width, height, cell, at) =>
   rect(at + cell, at + cell, width - 2 * cell, height - 2 * cell) +
   rect(at, at + 2 * cell, width, height - 4 * cell);
 
-/** Rewind and fast forward. */
-export const pixelKey = (width, height, cell) => ({
-  rim: capsule(width, height, cell, 0),
-  face: capsule(width - 2 * cell, height - 2 * cell, cell, cell),
-});
+/** Rewind and fast forward, like a shoulder button: round at the outer top corner. */
+export function pixelShoulder(width, height, cell, isRight) {
+  const shape = (inset) => {
+    const [w, h] = [width - 2 * inset, height - 2 * inset];
+    const radius = Math.round((height * 0.6) / cell) * cell - inset;
+    let path = "";
+    for (let y = 0; y < h; y += cell) {
+      const tall = Math.min(cell, h - y);
+      const dy = Math.max(0, radius - y - cell / 2);
+      const outer = Math.round((radius - Math.sqrt(radius * radius - dy * dy)) / cell) * cell;
+      // the other three are only cut
+      const isEnd = y < cell || y + cell >= h;
+      const [near, far] = [Math.max(outer, isEnd ? cell : 0), isEnd ? cell : 0];
+      path += rect(inset + (isRight ? far : near), inset + y, w - near - far, tall);
+    }
+    return path;
+  };
+  return { rim: shape(0), face: shape(cell) };
+}
 
 export const PIXEL_PILL = { width: 48, height: 16, rim: capsule(48, 16, 2, 0), face: capsule(44, 12, 2, 2) };
