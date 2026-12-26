@@ -43,8 +43,10 @@ const props = defineProps({
   // the cart that is paused underneath, empty on the settings screen. what
   // would leave it, or delete things, is left out then
   game: { type: String, default: "" },
+  // what a tap clicks in a game that reads the mouse, 1 left or 2 right, else 0
+  tapButton: { type: Number, default: 0 },
 });
-const emit = defineEmits(["open", "back", "load", "move-controls"]);
+const emit = defineEmits(["open", "back", "load", "move-controls", "tap-button"]);
 
 const version = __APP_VERSION__;
 const router = useRouter();
@@ -61,18 +63,55 @@ const canSupport = ref(false);
 onMounted(async () => (canSupport.value = await maySupport()));
 useNavigation(root, { onBack: () => emit("back") });
 
+// some settings can be different in each game, see forGame
+const own = computed(() => settings.forGame(props.game));
+const holderOf = (key) => (key in own.value ? own.value : settings);
+
 const toggle = (key, label, about) => ({
   label,
   about,
-  isOn: settings[key],
-  run: () => (settings[key] = !settings[key]),
+  isOn: holderOf(key)[key],
+  run: () => (holderOf(key)[key] = !holderOf(key)[key]),
 });
 const slider = (key, label, min, about) => ({
   label,
   about,
-  slider: { value: settings[key], min, max: 1, step: 0.1 },
-  set: (value) => (settings[key] = value),
+  slider: { value: holderOf(key)[key], min, max: 1, step: 0.1 },
+  set: (value) => (holderOf(key)[key] = value),
 });
+
+/** In a game, the switch and what it covers go first, apart from the rest. */
+const groupsOf = (page, perGame, others) =>
+  own.value.canOwn
+    ? [
+        {
+          items: [
+            {
+              label: "Only for this game",
+              about: "What you change here stays with this game",
+              isOn: own.value.isOwn(page),
+              run: () => toggleOwn(page),
+            },
+            ...perGame,
+          ],
+        },
+        { title: "For all games", items: others },
+      ]
+    : [{ items: [...perGame, ...others] }];
+
+async function toggleOwn(page) {
+  const game = own.value;
+  const on = !game.isOwn(page);
+  if (!on && game.differs(page)) {
+    const yes = await confirm({
+      title: "Use the settings of all games?",
+      message: "What you changed here for this game is lost.",
+      action: "Use them",
+    });
+    if (!yes) return;
+  }
+  game.setOwn(page, on);
+}
 const openPage = (page, label, about) => ({
   label,
   about,
@@ -112,48 +151,60 @@ const PAGES = {
   }),
   controls: () => ({
     title: "Controls",
-    groups: [
-      {
-        items: [
-          toggle("useJoystick", "Virtual joystick", "A stick instead of a D-pad"),
-          toggle("swapButtons", "Swap O and X", "On screen and on gamepads"),
-          slider("buttonOpacity", "Button opacity", MIN_OPACITY),
-          {
-            label: "Move controls",
-            about: settings.hideControls ? "The on-screen controls are hidden" : "Place and size them as you like",
-            disabled: settings.hideControls,
-            run: () =>
-              props.game
-                ? emit("move-controls")
-                : alert({
-                    title: "Move controls",
-                    message: "They are moved on top of a game. While one runs, open the pause menu, then Settings and Controls.",
-                  }),
-          },
-          toggle("haptics", "Haptic feedback", "Feel the on-screen buttons"),
-          toggle("hideControls", "Hide on-screen controls", "For playing with a gamepad or keyboard"),
-          openPage("input", "Keyboard", "Choose the keys"),
-        ],
-      },
-    ],
+    groups: groupsOf(
+      "controls",
+      [
+        toggle("useJoystick", "Virtual joystick", "A stick instead of a D-pad"),
+        toggle("swapButtons", "Swap O and X", "On screen and on gamepads"),
+        slider("buttonOpacity", "Button opacity", MIN_OPACITY),
+        {
+          label: "Move controls",
+          about: settings.hideControls ? "The on-screen controls are hidden" : "Place and size them as you like",
+          disabled: settings.hideControls,
+          run: () =>
+            props.game
+              ? emit("move-controls")
+              : alert({
+                  title: "Move controls",
+                  message: "They are moved on top of a game. While one runs, open the pause menu, then Settings and Controls.",
+                }),
+        },
+        ...(props.tapButton
+          ? [
+              {
+                label: "Tap on the picture",
+                about: "Always just for this game",
+                value: props.tapButton === 2 ? "Right click" : "Left click",
+                run: () => emit("tap-button", 3 - props.tapButton),
+              },
+            ]
+          : []),
+      ],
+      [
+        toggle("haptics", "Haptic feedback", "Feel the on-screen buttons"),
+        toggle("hideControls", "Hide on-screen controls", "For playing with a gamepad or keyboard"),
+        openPage("input", "Keyboard", "Choose the keys"),
+      ],
+    ),
   }),
   screen: () => ({
     title: "Picture and sound",
-    groups: [
-      {
-        items: [
-          {
-            label: "Screen FX",
-            about: "Look like an old screen",
-            value: { off: "Off", soft: "Soft", crt: "CRT" }[settings.shader],
-            run: () => (settings.shader = SHADERS[(SHADERS.indexOf(settings.shader) + 1) % SHADERS.length]),
-          },
-          slider("volume", "Game volume", 0, settings.muted ? "Games are muted" : ""),
-          toggle("muted", "Mute games", "No sound at all"),
-          toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
-        ],
-      },
-    ],
+    groups: groupsOf(
+      "screen",
+      [
+        {
+          label: "Screen FX",
+          about: "Look like an old screen",
+          value: { off: "Off", soft: "Soft", crt: "CRT" }[own.value.shader],
+          run: () => (own.value.shader = SHADERS[(SHADERS.indexOf(own.value.shader) + 1) % SHADERS.length]),
+        },
+      ],
+      [
+        slider("volume", "Game volume", 0, settings.muted ? "Games are muted" : ""),
+        toggle("muted", "Mute games", "No sound at all"),
+        toggle("mixAudio", "Mix with other audio", "Keep your music or podcast playing"),
+      ],
+    ),
   }),
   players: () => ({
     title: "Players",
@@ -328,6 +379,7 @@ async function reset() {
   });
   if (!yes) return;
   await library.reset();
+  settings.forgetGames();
   showToast("All games deleted");
   router.push("/");
 }

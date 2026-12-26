@@ -14,10 +14,12 @@
         :key="page"
         :page="page"
         :game="game"
+        :tap-button="tapButton"
         @open="$emit('open', $event)"
         @back="$emit('back')"
         @load="$emit('load', $event)"
         @move-controls="$emit('move-controls')"
+        @tap-button="$emit('tap-button', $event)"
       />
     </div>
   </div>
@@ -33,8 +35,10 @@ const props = defineProps({
   // the screen is higher than wide, with the picture at its top
   isTall: Boolean,
   side: { type: Number, required: true },
+  // what a tap clicks in a game that reads the mouse, see SettingsPage
+  tapButton: { type: Number, default: 0 },
 });
-defineEmits(["open", "back", "load", "move-controls"]);
+defineEmits(["open", "back", "load", "move-controls", "tap-button"]);
 
 const showsPicture = computed(() => props.page === "screen");
 

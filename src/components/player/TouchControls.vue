@@ -7,7 +7,7 @@
   <div
     ref="area"
     class="absolute inset-0 touch-none select-none"
-    :style="{ opacity: settings.buttonOpacity }"
+    :style="{ opacity: own.buttonOpacity }"
     data-testid="touch-controls"
     @pointerdown="onDown"
     @pointermove="onMove"
@@ -20,7 +20,7 @@
         <!-- directions -->
         <div class="control" :style="styleOf(pad.dpad)" :data-control="pad.dpad">
           <div
-            v-if="settings.useJoystick"
+            v-if="own.useJoystick"
             class="relative w-full h-full rounded-full border-2 border-white/10 bg-white/5"
           >
             <div
@@ -99,6 +99,8 @@ const props = defineProps({
   moved: { type: Object, default: () => ({}) },
   // who plays on this screen, 0 to 7
   players: { type: Array, default: () => [0] },
+  // the cart, which may have settings of its own
+  game: { type: String, default: "" },
 });
 const emit = defineEmits(["menu", "game-touch"]);
 
@@ -115,6 +117,7 @@ const PILLS = [
 ];
 
 const settings = useSettingsStore();
+const own = computed(() => settings.forGame(props.game));
 const area = ref(null);
 const size = reactive({ width: 0, height: 0 });
 const masks = reactive(new Array(8).fill(0));
@@ -124,7 +127,7 @@ const held = ref("");
 const actionButtons = computed(() => {
   const o = { label: "o", bit: O, color: "bg-red-500/20 border-red-500/50" };
   const x = { label: "x", bit: X, color: "bg-blue-500/20 border-blue-500/50" };
-  const [upper, lower] = settings.swapButtons ? [x, o] : [o, x];
+  const [upper, lower] = own.value.swapButtons ? [x, o] : [o, x];
   return [
     { ...upper, slot: "upper" },
     { ...lower, slot: "lower" },
@@ -227,7 +230,7 @@ function grab(point) {
       if (isFree && isIn(point, dpad, slop)) {
         // a touch near the middle makes that the middle, thumbs are not exact
         const nearMiddle = Math.hypot(point.x - dpad.x, point.y - dpad.y) < 20;
-        const center = nearMiddle && !settings.useJoystick ? point : { x: dpad.x, y: dpad.y };
+        const center = nearMiddle && !own.value.useJoystick ? point : { x: dpad.x, y: dpad.y };
         return { role: "dpad", player, place: dpad, center: { ...center } };
       }
       if (buttons.some(({ name }) => isIn(point, places.value[name], slop))) return { role: "buttons", player, buttons };
@@ -281,7 +284,7 @@ function directionBits(finger, point) {
   let dx = point.x - center.x;
   let dy = point.y - center.y;
 
-  if (settings.useJoystick) {
+  if (own.value.useJoystick) {
     const reach = dpad.width * 0.27;
     const factor = Math.min(1, reach / (Math.hypot(dx, dy) || 1));
     stick.x = dx * factor;

@@ -8,9 +8,9 @@
     <div class="relative shrink-0 bg-black" :style="{ width: `${side}px`, height: `${side}px` }">
       <div ref="stage" class="absolute inset-0" data-testid="stage"></div>
       <CrtScreen
-        v-if="settings.shader !== 'off' && isRunning"
-        :key="settings.shader"
-        :look="settings.shader"
+        v-if="own.shader !== 'off' && isRunning"
+        :key="own.shader"
+        :look="own.shader"
         :source="game.session.value?.canvas"
         :on-draw="game.onDraw"
       />
@@ -56,6 +56,7 @@
     >
       <TouchControls
         ref="controls"
+        :game="cart"
         :is-portrait="isPortrait"
         :is-editing="isEditing"
         :moved="moved"
@@ -65,6 +66,7 @@
       />
       <ControlsEditor
         v-if="isEditing && controls?.places"
+        :game="cart"
         :places="controls.places"
         :size="controls.size"
         :moved="moved"
@@ -113,6 +115,8 @@
       :game="cart"
       :is-tall="isTall"
       :side="side"
+      :tap-button="tapButton"
+      @tap-button="setTapButton"
       @open="settingsPage = $event"
       @back="leaveSettingsPage"
       @load="load"
@@ -184,7 +188,9 @@ const game = useGame(stage, {
 });
 const { status, error, downloading, isRunning, speed, fastHeld } = game;
 
-const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root);
+// the settings in effect for this game
+const own = computed(() => settings.forGame(props.cart));
+const { isPortrait, isTall, side, hasButtons, moved, rootClass, controlsClass } = usePlayLayout(root, () => props.cart);
 
 // ------------------------------------------------------- playing together
 

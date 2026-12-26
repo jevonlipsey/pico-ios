@@ -1,11 +1,15 @@
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, toValue } from "vue";
 import { inputManager } from "../input/InputManager";
 import { isPortraitLayout } from "../input/layout";
 import { useSettingsStore } from "../stores/settings";
 
-/** Where the picture and the touch controls go, for a screen with a game. */
-export function usePlayLayout(root) {
+/**
+ * Where the picture and the touch controls go, for a screen with a game.
+ * @param {() => string} [game] its cart, which may have moved controls of its own
+ */
+export function usePlayLayout(root, game = "") {
   const settings = useSettingsStore();
+  const own = computed(() => settings.forGame(toValue(game)));
   const screen = reactive({ width: window.innerWidth, height: window.innerHeight });
   const device = ref(inputManager.device);
   const isPortrait = computed(() => isPortraitLayout(screen.width, screen.height));
@@ -36,8 +40,8 @@ export function usePlayLayout(root) {
     hasButtons: computed(() => device.value === "gamepad" || device.value === "keyboard"),
     /** Touch controls that the player moved. */
     moved: computed({
-      get: () => settings.controls[orientation.value] || {},
-      set: (value) => (settings.controls = { ...settings.controls, [orientation.value]: value }),
+      get: () => own.value.controls[orientation.value] || {},
+      set: (value) => (own.value.controls = { ...own.value.controls, [orientation.value]: value }),
     }),
     rootClass: computed(() =>
       isPortrait.value && !settings.hideControls ? "pt-[max(env(safe-area-inset-top),30px)]" : "justify-center",

@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
+import { TEST_CART } from "../cart/testCart";
 import { DEFAULT_KEYMAP, PicoButton } from "../input/buttons";
 
 /** A ref that is kept in localStorage. */
@@ -46,6 +47,39 @@ export const SHADERS = ["off", "soft", "crt"];
 /** The lowest that the touch controls can still be found at. */
 export const MIN_OPACITY = 0.5;
 
+const isObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+const isFlag = (value) => (typeof value === "boolean" ? value : null);
+
+/*
+ * What a game can have of its own, by the settings page it is on, each with
+ * how its value is checked when read, like the one for all games. A new one
+ * only needs a line here.
+ */
+const GAME_SETTINGS = {
+  controls: {
+    useJoystick: isFlag,
+    swapButtons: isFlag,
+    buttonOpacity: (value) => between(MIN_OPACITY, 1).read(JSON.stringify(value)),
+    controls: (value) => (isObject(value) ? value : null),
+  },
+  screen: {
+    shader: (value) => oneOf(SHADERS).read(value),
+  },
+};
+const GAME_CHECKS = Object.assign({}, ...Object.values(GAME_SETTINGS));
+
+/** { [cartId]: { key: value } }, without what is unknown or damaged. */
+function readGames(text) {
+  const games = {};
+  for (const [id, entry] of Object.entries(JSON.parse(text) || {})) {
+    const known = Object.entries(GAME_CHECKS)
+      .map(([key, check]) => [key, isObject(entry) && key in entry ? check(entry[key]) : null])
+      .filter(([, value]) => value !== null);
+    if (known.length) games[id] = Object.fromEntries(known);
+  }
+  return games;
+}
+
 export const useSettingsStore = defineStore("settings", () => {
   const swapButtons = stored("pico_swap_buttons", false);
   const useJoystick = stored("pico_use_joystick", true);
@@ -68,6 +102,64 @@ export const useSettingsStore = defineStore("settings", () => {
   const gamepadPlayer = stored("pico_gamepad_player", 0, { read: readPlayer });
   // moved touch controls, see input/layout.js
   const controls = stored("pico_controls", { portrait: {}, landscape: {} });
+  // what differs for single games, see forGame
+  const gameSettings = stored("pico_game_settings", {}, { read: readGames });
+
+  /**
+   * The settings in effect for a game: its own where it has them, else the
+   * ones for all games. Writing goes to the same place. Without a game, or for
+   * the test cart, these are the ones for all games.
+   */
+  function forGame(id) {
+    const canOwn = !!id && id !== TEST_CART;
+    const all = () => useSettingsStore();
+    const entry = () => (canOwn && gameSettings.value[id]) || {};
+    const keysOf = (page) => Object.keys(GAME_SETTINGS[page]);
+    const isOwn = (page) => keysOf(page).some((key) => key in entry());
+    const keep = (values) => {
+      const games = { ...gameSettings.value, [id]: values };
+      if (!Object.keys(values).length) delete games[id];
+      gameSettings.value = games;
+    };
+
+    const game = {
+      canOwn,
+      isOwn,
+      differs: (page) =>
+        keysOf(page).some((key) => key in entry() && JSON.stringify(entry()[key]) !== JSON.stringify(all()[key])),
+      /** On starts with a copy of what is in effect, off forgets it. */
+      setOwn(page, on) {
+        if (!canOwn) return;
+        const values = { ...entry() };
+        for (const key of keysOf(page)) {
+          if (on) values[key] = JSON.parse(JSON.stringify(all()[key]));
+          else delete values[key];
+        }
+        keep(values);
+      },
+    };
+    for (const page of Object.keys(GAME_SETTINGS)) {
+      for (const key of keysOf(page)) {
+        Object.defineProperty(game, key, {
+          get: () => entry()[key] ?? all()[key],
+          set(value) {
+            if (isOwn(page)) keep({ ...entry(), [key]: value });
+            else all()[key] = value;
+          },
+        });
+      }
+    }
+    return game;
+  }
+
+  /** For games that were deleted. */
+  const forgetGame = (id) => {
+    const { [id]: gone, ...rest } = gameSettings.value;
+    if (gone) gameSettings.value = rest;
+  };
+  const forgetGames = () => {
+    gameSettings.value = {};
+  };
 
   const bindKey = (code, bit, { keep = false } = {}) => {
     keymap.value = { ...keymap.value, [code]: (keep ? keymap.value[code] || 0 : 0) | bit };
@@ -102,6 +194,9 @@ export const useSettingsStore = defineStore("settings", () => {
     keyboardPlayer,
     gamepadPlayer,
     controls,
+    forGame,
+    forgetGame,
+    forgetGames,
     bindKey,
     unbindKey,
     resetKeymap,

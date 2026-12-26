@@ -52,6 +52,7 @@ export function useGameActions() {
     if (!yes) return;
     try {
       await library.remove(game.id);
+      settings.forgetGame(game.id);
       haptics.success();
     } catch (e) {
       console.error("[library] could not delete", game.id, e);
