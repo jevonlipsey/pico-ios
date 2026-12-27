@@ -60,7 +60,7 @@
             class="winding absolute top-2 left-2 text-pico-sm font-pico bg-black/70 px-2 py-1 rounded pointer-events-none"
             data-testid="winding"
           >
-            &gt;&gt;
+            {{ fastHeld || speed > 1 ? ">>" : "<<" }}
           </p>
         </Transition>
         <Transition name="label">
@@ -663,7 +663,7 @@ const isSpeedShown = ref(false);
 let speedTimer = null;
 watch([speed, isMenuOpen], ([times, isPaused]) => {
   clearTimeout(speedTimer);
-  isSpeedShown.value = times > 1 && !isPaused;
+  isSpeedShown.value = times !== 1 && !isPaused;
   if (isSpeedShown.value) speedTimer = setTimeout(() => (isSpeedShown.value = false), 1200);
 });
 onUnmounted(() => clearTimeout(speedTimer));

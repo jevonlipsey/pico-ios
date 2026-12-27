@@ -19,6 +19,14 @@ const WORTH_SAVING = 15 * 1000;
 // while its button is held
 const FAST = 3;
 
+/** Pause menu cycles these; engine `P8.rate` supports fractions. */
+export const GAME_SPEEDS = [0.25, 0.5, 0.75, 1, 2, 4];
+
+/** @param {number} current */
+export function nextGameSpeed(current) {
+  return GAME_SPEEDS[(GAME_SPEEDS.indexOf(current) + 1) % GAME_SPEEDS.length];
+}
+
 /**
  * The game on screen: starting, saving, leaving. Reactive, one per player view.
  *

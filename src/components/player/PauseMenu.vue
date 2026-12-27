@@ -41,6 +41,7 @@ import { isCalm, Spring } from "../../motion/spring";
 import { haptics } from "../../utils/haptics";
 import { useNavigation } from "../../composables/useNavigation";
 import { states } from "../../saves/states";
+import { nextGameSpeed } from "../../engine/useGame";
 import SaveList from "../SaveList.vue";
 import RollText from "../ui/RollText.vue";
 
@@ -74,7 +75,6 @@ const loadSaves = async () => (saves.value = await states.of(props.gameId));
 onMounted(loadSaves);
 
 const title = computed(() => ({ main: "Pause", more: "More", saves: "Load state" })[page.value]);
-const next = (list, value) => list[(list.indexOf(value) + 1) % list.length];
 const goTo = (name) => () => (page.value = name);
 
 // deeper pages come from the right, going back from the left
@@ -85,7 +85,7 @@ const items = computed(() => {
   if (page.value === "saves") return [undo, back].filter(Boolean);
   if (page.value === "more") {
     return [
-      { label: "Speed:", value: `${props.speed}x`, run: () => emit("speed", next([1, 2, 4], props.speed)) },
+      { label: "Speed:", value: `${props.speed}x`, run: () => emit("speed", nextGameSpeed(props.speed)) },
       props.hasOthers && { label: "Random game", run: () => emit("switch", "random") },
       props.together && { label: "Play together:", value: props.together, run: () => emit("together") },
       { label: "Paste text", run: () => emit("paste") },

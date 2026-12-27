@@ -194,6 +194,9 @@ test("fast forward, pausing and time", async ({ page }) => {
   expect(normal).toBeGreaterThan(50);
   expect(normal).toBeLessThan(70);
   expect(await frames(1000, 3)).toBeGreaterThan(normal * 2.5);
+  const slow = await frames(1000, 0.5);
+  expect(slow).toBeGreaterThan(normal * 0.35);
+  expect(slow).toBeLessThan(normal * 0.7);
   expect(await frames(1000, 1, true)).toBeLessThan(3);
   // it does not try to catch up
   const later = await frames(1000, 1);
